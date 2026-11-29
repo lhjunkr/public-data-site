@@ -156,6 +156,14 @@ jobs:
             echo "ALERT_WEBHOOK_URL 시크릿이 없어 알리지 않음"
             exit 0
           fi
+          # 시크릿에 다른 글자가 들어가면 curl 이 "Bad hostname" 만 남긴다(11/29). 값은 출력하지 않고 형식과 길이만 알린다
+          case "$WEBHOOK" in
+            https://discord.com/api/webhooks/*|https://discordapp.com/api/webhooks/*) ;;
+            *)
+              echo "ALERT_WEBHOOK_URL 값이 디스코드 웹훅 주소 형식이 아님 (길이 ${#WEBHOOK}자, 값은 출력하지 않음)"
+              exit 1
+              ;;
+          esac
           if [ "$EVENT" = "workflow_dispatch" ]; then
             TITLE="알림 시험 — GitHub Actions. 이 글이 보이면 배포 실패 알림 경로가 살아 있습니다"
           else
