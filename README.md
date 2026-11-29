@@ -196,12 +196,15 @@ flowchart LR
 | `POST` | `/api/v1/policies/match` | 조건에 맞는 정책 매칭 (목록, 긴 글 제외). 같은 결과가 나오는 조건의 두 번째 검색부터는 DB 없이 응답(결과 캐시, 정규화가 끝나면 비움) |
 | `GET` | `/api/v1/policies/{id}` | 정책 하나의 지원 내용. 같은 IP에서 1분에 30번까지(넘으면 `429`) |
 | `POST` | `/api/v1/feedback` | 의견 보내기 (`message` 필수, `email` · `consent` 선택) |
+| `POST` | `/api/v1/usage/tab?code=housing` | 탭 · 칩을 누른 횟수에 1 더하기 (화면이 보냄, `204`). 화면에 있는 코드만 받음 |
+| `GET` | `/go/{id}` | 신청처로 이동(`302`, DB에 저장된 그 정책의 주소) + 하루 합계에 1. `?to=ref`는 참고 링크 |
 | `POST` | `/api/v1/admin/refresh` | 수집 → 성공하면 정규화. 기본(`youth`)은 매일 자동 갱신과 같은 일, `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름 (`X-Admin-Token` 필요) |
 | `POST` | `/api/v1/admin/collect` · `/normalize` | 수집 · 정규화를 따로 실행 (`X-Admin-Token` 필요). 둘 다 `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름(기본 `youth`). 정규화가 한 번에 끄는 정책이 상한을 넘으면 반영하지 않고 `409`, 원본을 확인한 뒤 `/normalize?force=true`로 반영 (D-019) |
 | `GET` | `/api/v1/admin/feedback?status=NEW` | 받은 의견 목록, 최근 100건 (`X-Admin-Token` 필요) |
 | `POST` | `/api/v1/admin/feedback/{id}/done` | 답장 · 처리 완료 표시, 이메일 삭제 (`X-Admin-Token` 필요) |
 | `POST` | `/api/v1/admin/alert-test` | 디스코드로 시험 알림 한 건 (`X-Admin-Token` 필요) |
 | `GET` | `/api/v1/admin/match-cache` | 매칭 결과 캐시 상태 — 세대(비운 횟수) · 결과 수 · 정책 수 · 적중 · 빗나감 (`X-Admin-Token` 필요) |
+| `GET` | `/api/v1/admin/usage?days=7` | 사용 지표 날짜별 합계 — 검색(시도별) · 0건 검색 · 탭 · 신청처 이동(정책별) · 뺀 요청 (`X-Admin-Token` 필요) |
 
 매칭 요청 예시:
 
@@ -321,6 +324,7 @@ docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter c
 | 온통청년 데이터는 비영리로만 쓰고 출처를 표시, 전체 목록 API는 두지 않음 (D-023) | 약관은 사전 승낙 없는 제3자 제공과 동의 없는 상업적 이용을 금지한다. 검색 결과만 보여 준다 |
 | 의견 창의 이메일은 동의받은 경우만 받고 답장 후 또는 90일 뒤 삭제. 요청 제한용 IP는 메모리에만 잠깐(의견 10분 · 상세 1분) 두고 저장하지 않음. 디스코드 알림에는 의견 본문 · 이메일을 넣지 않음 (D-024, D-026) | 개인정보는 필요한 만큼만 받고 목적이 끝나면 지운다. 단, 지운 이메일도 DB 백업 파일에는 최대 7일 남는다 |
 | 도메인 + Caddy로 HTTPS, 앱 8080은 외부에 닫음 (D-025) | 나이 · 소득 · 이메일이 평문으로 오가던 것을 막고, 암호화 없이 앱에 바로 들어오는 우회 경로를 없앤다 |
+| 사용 지표는 쿠키 · IP 없이 서버가 하루 합계로만 센다(검색은 시도별, 신청처 이동은 `/go/{id}`). 메모리에서 세다가 1분마다 묶어 쓴다 (D-024 12/19) | 외부 분석 도구는 쿠키 · 제3자 제공이 생기고, 요청마다 쓰면 캐시로 없앤 DB 쓰기가 다시 붙는다. 대신 고유 방문자 수는 모른다 |
 | 알림(디스코드) · 감시(UptimeRobot) · 백업(매일, 두 서버 + 외부 저장소 7일치) (D-026) | 11/1 갱신 실패를 로그를 직접 열어 보고서야 알았다. 백업은 복원 연습으로 확인했다 |
 | 성능은 측정으로 찾은 병목부터 하나씩 고치고, 고치기 전에 예측을 적는다 (D-027) | 짐작한 병목(범위 인덱스)은 SQL의 2%였다. 예측과 실측의 차이로 계산의 틀린 곳(고정 몫 · 전송 모델)도 찾았다 |
 

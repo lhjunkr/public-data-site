@@ -99,6 +99,16 @@ public class PolicyMatchRepository {
             """;
 
     /**
+     * 신청처 이동(/go/{id}, 12/19)이 쓸 두 주소. 비활성 정책도 돌려준다 — 이미 열려 있던 화면의 링크가
+     * 다음 날 갱신으로 정책이 내려간 뒤 눌려도, 원래 가려던 곳으로 보내는 편이 404 보다 낫다.
+     */
+    private static final String LINKS_SQL = """
+            SELECT apply_url, ref_url
+            FROM policy
+            WHERE id = :id
+            """;
+
+    /**
      * 매칭 결과 캐시의 소득 구간(MatchResultCache.incomeBucket)을 만드는 경계값 (12/17).
      * MATCH_SQL 에서 소득을 "소득 > earn_max_amt" 로 비교하는 정책(금액비교 0043002 · 상한 > 0)의 상한만 모은다.
      * 나이 · 지역으로 거르지 않고 활성 전체에서 모은다 — 경계가 더 많아지면 구간이 잘게 나뉠 뿐 결과는 틀리지 않는다.
@@ -167,6 +177,15 @@ public class PolicyMatchRepository {
                         rs.getLong("id"),
                         rs.getString("title"),
                         rs.getString("support_content")))
+                .stream()
+                .findFirst();
+    }
+
+    /** 신청처 이동(/go/{id})이 쓸 주소. 없는 id 면 비어 있다 */
+    public Optional<PolicyLinks> findLinks(long id) {
+        return jdbc.query(LINKS_SQL, new MapSqlParameterSource("id", id), (rs, rowNum) -> new PolicyLinks(
+                        rs.getString("apply_url"),
+                        rs.getString("ref_url")))
                 .stream()
                 .findFirst();
     }
