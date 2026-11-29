@@ -41,4 +41,6 @@ tasks.named('test') {
 	// 매칭 결과 캐시를 끈다(D-027 12/17). 테스트가 DB 에 직접 넣은 정책은 정규화를 거치지 않아 캐시가 비워지지 않는다.
 	// 캐시 테스트(MatchResultCacheIntegrationTest)는 @SpringBootTest(properties) 로 다시 켠다 — 그쪽이 이긴다.
 	systemProperty 'match.cache.enabled', 'false'
+	// 사용 지표의 1분 예약 저장을 끈다(12/19). 테스트가 flush() 를 직접 부르며, 도중에 다른 스레드가 먼저 DB 에 쓰면 테스트 트랜잭션에서 보이지 않는다.
+	systemProperty 'usage.scheduled-flush', 'false'
 }

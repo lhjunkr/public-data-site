@@ -384,16 +384,27 @@
     return decodeEntities(text).replace(/\\n/g, "\n");
   }
 
-  // http(s) 로 시작하는 URL일 때만 안전한 링크 생성, 아니면 null
-  function createLink(url, label) {
+  // 신청처 링크 (12/19 사용 지표). 정부 사이트로 바로 가지 않고 /go/{id} 를 거친다.
+  // 서버가 저장된 주소로 보내 주면서 하루 합계에 1을 더한다(쿠키 · 접속 주소 없이).
+  // url 이 http(s) 일 때만 만들고 아니면 null. 실제로 갈 주소는 마우스를 올리면 보인다(title).
+  function createGoLink(policyId, url, kind, label) {
     if (typeof url !== "string") return null;
     if (!/^https?:\/\//i.test(url)) return null;
     const a = document.createElement("a");
-    a.href = url;
+    a.href = "/go/" + encodeURIComponent(policyId) + (kind === "ref" ? "?to=ref" : "");
+    a.title = url;
     a.textContent = label;
     a.target = "_blank";
-    a.rel = "noopener noreferrer";
+    a.rel = "noopener noreferrer nofollow";
     return a;
+  }
+
+  // 탭 · 칩을 누른 횟수 (12/19 사용 지표). 응답을 기다리지 않고, 실패해도 화면에는 영향이 없다
+  function trackTab(code) {
+    try {
+      fetch("/api/v1/usage/tab?code=" + encodeURIComponent(code), { method: "POST", keepalive: true })
+        .catch(function () {});
+    } catch (e) { /* 지표는 부가 기능 */ }
   }
 
   function clearError() { errorEl.textContent = ""; }
@@ -504,12 +515,12 @@
     if (currentPolicies.length === 0 || catalog.length === 0) return;
 
     tabsEl.appendChild(filterButton("tab", "전체", currentPolicies.length, activeTab === "all",
-      function () { activeTab = "all"; activeChip = "all"; renderPage(); }));
+      function () { activeTab = "all"; activeChip = "all"; trackTab("all"); renderPage(); }));
     for (const tab of catalog) {
       const n = currentPolicies.filter(function (p) { return inTab(p, tab.code); }).length;
       if (n === 0) continue;
       tabsEl.appendChild(filterButton("tab", tab.name, n, activeTab === tab.code,
-        function () { activeTab = tab.code; activeChip = "all"; renderPage(); }));
+        function () { activeTab = tab.code; activeChip = "all"; trackTab(tab.code); renderPage(); }));
     }
 
     if (activeTab === "all") return;
@@ -522,7 +533,7 @@
       const n = tabPolicies.filter(function (p) { return chipsOf(p).includes(chip.code); }).length;
       if (n === 0) continue;
       chipsEl.appendChild(filterButton("chip", chip.name, n, activeChip === chip.code,
-        function () { activeChip = chip.code; renderPage(); }));
+        function () { activeChip = chip.code; trackTab(chip.code); renderPage(); }));
     }
   }
 
@@ -682,9 +693,9 @@
       li.appendChild(meta);
     }
 
-    // 링크 (applyUrl → 신청하기, refUrl → 참고 링크)
-    const applyLink = createLink(policy.applyUrl, "신청하기");
-    const refLink = createLink(policy.refUrl, "참고 링크");
+    // 링크 (applyUrl → 신청하기, refUrl → 참고 링크). 둘 다 /go/{id} 를 거쳐 간다 (12/19)
+    const applyLink = createGoLink(policy.id, policy.applyUrl, "apply", "신청하기");
+    const refLink = createGoLink(policy.id, policy.refUrl, "ref", "참고 링크");
     if (applyLink || refLink) {
       const links = document.createElement("div");
       links.className = "links";
