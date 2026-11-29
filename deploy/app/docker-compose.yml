@@ -11,6 +11,8 @@ services:
       # 공공데이터포털 일반 인증키(Decoding). K-Startup 부터 쓴다(12/9). .env 에 없으면 빈 값 → 그 출처 수집만 실패한다
       DATA_GO_KR_KEY: ${DATA_GO_KR_KEY:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN}
+      # 검색 요청 제한(1분, IP 당). 비우면 20. 부하 측정(k6) 때만 .env 에 큰 값을 넣고 끝나면 지운다 (D-027 12/3 · 12/17)
+      RATELIMIT_MATCH_PER_MINUTE: ${RATELIMIT_MATCH_PER_MINUTE:-20}
       # 디스코드 웹훅. .env 에 없으면 빈 값이 되어 알림이 꺼진다 (D-026)
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       TZ: Asia/Seoul

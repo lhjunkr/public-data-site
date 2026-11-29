@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -207,6 +208,49 @@ class PolicyBatchTest {
 
     // ---------- 가짜 ----------
 
+    // ---------- 정규화 완료 알림 (12/17 매칭 결과 캐시) ----------
+
+    @Test
+    void 정규화가_성공하면_데이터가_바뀌었다고_알린다() {
+        List<Object> published = new ArrayList<>();
+        PolicyBatch batch = new PolicyBatch(List.of(new FakeCollector(() -> COLLECTED)),
+                List.of(new FakeNormalizer()), published::add);
+
+        batch.normalize();
+        batch.normalize(true);
+        batch.refresh();
+
+        assertEquals(List.of(new PolicyDataChangedEvent(Source.YOUTH), new PolicyDataChangedEvent(Source.YOUTH),
+                new PolicyDataChangedEvent(Source.YOUTH)), published, "정규화 · 강제 정규화 · 수집+정규화 모두");
+    }
+
+    @Test
+    void 출처를_골라_정규화하면_그_출처로_알린다() {
+        List<Object> published = new ArrayList<>();
+        PolicyBatch batch = new PolicyBatch(List.of(new FakeCollector(() -> COLLECTED)),
+                List.of(new FakeNormalizer(), new FakeSourceNormalizer(Source.KSTARTUP)), published::add);
+
+        batch.normalize(Source.KSTARTUP, false);
+
+        assertEquals(List.of(new PolicyDataChangedEvent(Source.KSTARTUP)), published);
+    }
+
+    @Test
+    void 수집이나_정규화가_실패하면_알리지_않는다() {
+        // 실패하면 데이터가 바뀌지 않았다(정규화는 되돌려짐, 수집 실패면 정규화를 안 돎) → 캐시를 비울 이유가 없다
+        List<Object> published = new ArrayList<>();
+        PolicyBatch collectFails = new PolicyBatch(List.of(new FakeCollector(() -> {
+            throw new YouthApiException("9페이지 400");
+        })), List.of(new FakeNormalizer()), published::add);
+        PolicyBatch normalizeFails = new PolicyBatch(List.of(new FakeCollector(() -> COLLECTED)),
+                List.of(new FailingNormalizer()), published::add);
+
+        assertThrows(YouthApiException.class, collectFails::refresh);
+        assertThrows(IllegalStateException.class, normalizeFails::normalize);
+
+        assertEquals(List.of(), published);
+    }
+
     private static void await(CountDownLatch latch) {
         try {
             latch.await(5, TimeUnit.SECONDS);
@@ -216,6 +260,17 @@ class PolicyBatchTest {
     }
 
     /** 실제 API 를 부르지 않고 정해진 결과를 돌려주거나 예외를 던진다. */
+    private static class FailingNormalizer extends PolicyNormalizer {
+        FailingNormalizer() {
+            super(null, null, null, null);
+        }
+
+        @Override
+        public NormalizeResult normalize() {
+            throw new IllegalStateException("실패 10건 초과 — 전체 되돌림");
+        }
+    }
+
     private static class FakeCollector extends PolicyCollector {
         private final Supplier<CollectResult> behavior;
 

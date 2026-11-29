@@ -163,6 +163,7 @@ flowchart LR
 | 언어 · 프레임워크 | Java 21, Spring Boot 4.1 |
 | 데이터 | MySQL 8.4, Flyway(V1~V10), JdbcTemplate · NamedParameterJdbcTemplate(조회 · 적재), JPA(스키마 검증) |
 | 외부 연동 | RestClient (온통청년 Open API, 타임아웃 · 재시도) |
+| 캐시 | Caffeine — 매칭 결과(나이 · 시도 · 취업 상태 · 소득 구간 · 날짜 · 세대를 키로, 정규화 완료 시 비움) |
 | 예약 작업 | `SchedulingConfigurer` 출처별 갱신(`batch.crons.*`, 04:10 ~ 04:32) · `@Scheduled` 04:30 이메일 보관 기간 정리 |
 | 화면 | 정적 HTML + `fetch` (`src/main/resources/static/index.html`) |
 | 테스트 | JUnit 5 · MockMvc, 실제 MySQL로 매칭 경계값 · 정규화 · 수집 · 의견 · 요청 제한 · 대량 변경 감지 등 139개 |
@@ -180,13 +181,14 @@ flowchart LR
 | `GET` | `/api/v1/job-statuses` | 취업 상태 코드 · 이름 목록 |
 | `GET` | `/api/v1/categories` | 분야 탭 · 세부 칩 목록 |
 | `GET` | `/api/v1/data-status` | 정책 정보 기준 시각 (마지막으로 성공한 수집의 시작 시각) |
-| `POST` | `/api/v1/policies/match` | 조건에 맞는 정책 매칭 (목록, 긴 글 제외) |
+| `POST` | `/api/v1/policies/match` | 조건에 맞는 정책 매칭 (목록, 긴 글 제외). 같은 결과가 나오는 조건의 두 번째 검색부터는 DB 없이 응답(결과 캐시, 정규화가 끝나면 비움) |
 | `GET` | `/api/v1/policies/{id}` | 정책 하나의 지원 내용. 같은 IP에서 1분에 30번까지(넘으면 `429`) |
 | `POST` | `/api/v1/feedback` | 의견 보내기 (`message` 필수, `email` · `consent` 선택) |
 | `POST` | `/api/v1/admin/refresh` | 수집 → 성공하면 정규화. 기본(`youth`)은 매일 자동 갱신과 같은 일, `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름 (`X-Admin-Token` 필요) |
 | `POST` | `/api/v1/admin/collect` · `/normalize` | 수집 · 정규화를 따로 실행 (`X-Admin-Token` 필요). 둘 다 `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름(기본 `youth`). 정규화가 한 번에 끄는 정책이 상한을 넘으면 반영하지 않고 `409`, 원본을 확인한 뒤 `/normalize?force=true`로 반영 (D-019) |
 | `GET` | `/api/v1/admin/feedback?status=NEW` | 받은 의견 목록, 최근 100건 (`X-Admin-Token` 필요) |
 | `POST` | `/api/v1/admin/feedback/{id}/done` | 답장 · 처리 완료 표시, 이메일 삭제 (`X-Admin-Token` 필요) |
+| `GET` | `/api/v1/admin/match-cache` | 매칭 결과 캐시 상태 — 세대(비운 횟수) · 결과 수 · 정책 수 · 적중 · 빗나감 (`X-Admin-Token` 필요) |
 
 매칭 요청 예시:
 

@@ -2,14 +2,18 @@ package kr.hojun.policymatch.match;
 
 import java.util.List;
 import kr.hojun.policymatch.job.JobStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 입력 검증 → 매칭 실행.
+ * 입력 검증 → (결과 캐시) → 매칭 실행.
  * 검증을 SQL 앞에서 하는 이유: 잘못된 값이 SQL 까지 가면 오류 없이 틀린 답이 나올 수 있다
  * (9/25 실측: 문자열 "NULL" 이 0 으로 바뀌어 '충족'이 나옴).
+ *
+ * 12/17 결과 캐시: 형식 검증(DB 를 쓰지 않음)을 먼저 하고, 캐시에 같은 조건의 결과가 있으면 DB 를 부르지 않는다.
+ * 시도 코드가 실제로 있는지(DB 조회)는 캐시에 없을 때만 본다 — 캐시에 있는 결과는 이미 그 확인을 통과한 것이다.
  */
 @Service
 public class PolicyMatchService {
@@ -18,14 +22,25 @@ public class PolicyMatchService {
     static final int MAX_AGE = 120;
 
     private final PolicyMatchRepository repository;
+    private final MatchResultCache cache;
 
+    /** 캐시 없이. 스프링 없이 검증만 보는 단위 테스트가 쓴다. */
     public PolicyMatchService(PolicyMatchRepository repository) {
+        this(repository, MatchResultCache.disabled());
+    }
+
+    @Autowired
+    public PolicyMatchService(PolicyMatchRepository repository, MatchResultCache cache) {
         this.repository = repository;
+        this.cache = cache;
     }
 
     public MatchResponse match(MatchRequest request) {
-        validate(request);
-        List<MatchedPolicy> policies = repository.match(request.age(), request.sido(), request.income(), request.job());
+        validateInput(request);
+        List<MatchedPolicy> policies = cache.get(request.age(), request.sido(), request.income(), request.job(), () -> {
+            requireKnownSido(request.sido());
+            return repository.match(request.age(), request.sido(), request.income(), request.job());
+        });
         return new MatchResponse(policies.size(), policies);
     }
 
@@ -35,7 +50,8 @@ public class PolicyMatchService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "정책을 찾을 수 없습니다: " + id));
     }
 
-    void validate(MatchRequest request) {
+    /** 형식 검증. DB 를 쓰지 않는다. */
+    void validateInput(MatchRequest request) {
         if (request == null) {
             throw badRequest("요청 본문이 비어 있습니다.");
         }
@@ -61,8 +77,12 @@ public class PolicyMatchService {
                         + ". 목록은 GET /api/v1/job-statuses");
             }
         }
-        if (!repository.sidoExists(request.sido())) {
-            throw badRequest("존재하지 않는 시도 코드입니다: " + request.sido());
+    }
+
+    /** 시도 코드가 region 표에 있는가 (DB 조회). */
+    private void requireKnownSido(String sido) {
+        if (!repository.sidoExists(sido)) {
+            throw badRequest("존재하지 않는 시도 코드입니다: " + sido);
         }
     }
 
