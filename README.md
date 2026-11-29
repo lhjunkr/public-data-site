@@ -18,7 +18,7 @@
 |---|---|
 | 정책 | 약 4,000건. 지역 연결 21만 행을 시도 단위 1만 5천 행으로 줄여 매칭 |
 | 예: 25세 · 서울 | 476건으로 좁힘 (2026-11-22) |
-| 운영 | 2026-09-15 공개 · 매일 새벽 출처별 자동 갱신(04:10 ~ 04:32) · 실패 알림 · DB 백업 · `main` 머지 = 자동 배포 |
+| 운영 | 2026-09-15 공개 · 매일 새벽 출처별 자동 갱신(04:10 ~ 04:32) · 알림은 디스코드 한 곳(갱신 · 백업 · 가동 감시 · 배포 실패) · 로그 30일 보존 · DB 백업 · `main` 머지 = 자동 배포 |
 | 기록 | 설계 결정 D-001 ~ D-029 · 테스트 139개 (실제 MySQL로 경계값 · 정규화 · API 확인) |
 
 기능 · 수치 · 사건 · 결정 전체는 한 장 요약 [`docs/project-summary.md`](docs/project-summary.md)에 있습니다.
@@ -179,7 +179,7 @@ flowchart LR
 | 화면 | 정적 HTML + `fetch` (`src/main/resources/static/index.html`) |
 | 테스트 | JUnit 5 · MockMvc, 실제 MySQL로 매칭 경계값 · 정규화 · 수집 · 의견 · 요청 제한 · 대량 변경 감지 등 139개 |
 | 배포 | Docker, Docker Compose, Caddy 2(HTTPS · 응답 압축), Oracle Cloud VM 2대 |
-| 운영 | 디스코드 웹훅 알림, UptimeRobot 가동 감시, DB 백업(cron · `mysqldump`, 두 서버 + 외부 저장소 7일치, 외부 사본은 올리기 전 암호화) |
+| 운영 | 디스코드 웹훅 알림(앱 · 백업 · UptimeRobot · 배포 실패를 한 채널로), 로그 파일 30일 보존(서버 폴더 연결 · 하루 한 파일 · 300MB 상한), UptimeRobot 가동 감시, DB 백업(cron · `mysqldump`, 두 서버 + 외부 저장소 7일치, 외부 사본은 올리기 전 암호화) |
 | 측정 | `scripts/measure.sh`(구간별 응답 시간), k6(동시 사용자), `EXPLAIN ANALYZE`, `vmstat` |
 | CI · CD | GitHub Actions — PR마다 build + test, `main` 머지 시 이미지 빌드 → 서버 배포 → 공개 URL 확인 |
 
@@ -199,6 +199,7 @@ flowchart LR
 | `POST` | `/api/v1/admin/collect` · `/normalize` | 수집 · 정규화를 따로 실행 (`X-Admin-Token` 필요). 둘 다 `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름(기본 `youth`). 정규화가 한 번에 끄는 정책이 상한을 넘으면 반영하지 않고 `409`, 원본을 확인한 뒤 `/normalize?force=true`로 반영 (D-019) |
 | `GET` | `/api/v1/admin/feedback?status=NEW` | 받은 의견 목록, 최근 100건 (`X-Admin-Token` 필요) |
 | `POST` | `/api/v1/admin/feedback/{id}/done` | 답장 · 처리 완료 표시, 이메일 삭제 (`X-Admin-Token` 필요) |
+| `POST` | `/api/v1/admin/alert-test` | 디스코드로 시험 알림 한 건 (`X-Admin-Token` 필요) |
 | `GET` | `/api/v1/admin/match-cache` | 매칭 결과 캐시 상태 — 세대(비운 횟수) · 결과 수 · 정책 수 · 적중 · 빗나감 (`X-Admin-Token` 필요) |
 
 매칭 요청 예시:
