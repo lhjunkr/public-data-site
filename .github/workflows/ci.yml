@@ -5,6 +5,8 @@ on:
     branches: [ main, 'feature/**' ]
   pull_request:
     branches: [ main ]
+  # Actions 화면의 "Run workflow" 버튼. 테스트만 돌고(배포 없음) 디스코드로 시험 알림을 보낸다 (12/18)
+  workflow_dispatch:
 
 jobs:
   build:
@@ -131,3 +133,34 @@ jobs:
           done
           echo "공개 URL이 50초 안에 새 버전(${GITHUB_SHA::7})으로 응답하지 않음"
           exit 1
+
+  # ---------- 배포 실패 알림 (12/18, D-026) ----------
+  # main 에 머지했는데 build · docker · deploy 중 하나라도 실패하면 디스코드 #alerts 로 알린다.
+  # 11/28 이미지 빌드가 Maven Central 429 로 실패했을 때 GitHub 화면을 열어 봐야만 알 수 있었다 → 다른 알림과 같은 곳으로 모은다.
+  # 웹훅 주소는 GitHub Secrets 의 ALERT_WEBHOOK_URL 에만 둔다(서버 .env 와 같은 값). 없으면 알리지 않고 넘어간다.
+  # "Run workflow"(workflow_dispatch)로 돌리면 실패가 없어도 시험 알림을 한 번 보낸다.
+  notify:
+    needs: [ build, docker, deploy ]
+    # always(): 앞 job 이 실패 · 건너뜀이어도 이 job 은 판단을 위해 돈다
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure'))) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 디스코드로 알림
+        env:
+          WEBHOOK: ${{ secrets.ALERT_WEBHOOK_URL }}
+          EVENT: ${{ github.event_name }}
+          RESULTS: "build=${{ needs.build.result }} · docker=${{ needs.docker.result }} · deploy=${{ needs.deploy.result }}"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "ALERT_WEBHOOK_URL 시크릿이 없어 알리지 않음"
+            exit 0
+          fi
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            TITLE="알림 시험 — GitHub Actions. 이 글이 보이면 배포 실패 알림 경로가 살아 있습니다"
+          else
+            TITLE="배포 실패 (${GITHUB_SHA::7}) — 운영 버전은 https://chajaga.com/health 로 확인"
+          fi
+          MSG=$(printf '[chajaga] %s\n%s\n%s' "$TITLE" "$RESULTS" "$RUN_URL")
+          python3 -c 'import json, sys; print(json.dumps({"content": sys.argv[1]}))' "$MSG" \
+            | curl -sS -m 10 -o /dev/null -w "디스코드 응답 %{http_code}\n" -H "Content-Type: application/json" -d @- "$WEBHOOK"
