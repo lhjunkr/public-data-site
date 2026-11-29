@@ -98,6 +98,18 @@ public class PolicyMatchRepository {
             WHERE id = :id AND active = TRUE
             """;
 
+    /**
+     * 매칭 결과 캐시의 소득 구간(MatchResultCache.incomeBucket)을 만드는 경계값 (12/17).
+     * MATCH_SQL 에서 소득을 "소득 > earn_max_amt" 로 비교하는 정책(금액비교 0043002 · 상한 > 0)의 상한만 모은다.
+     * 나이 · 지역으로 거르지 않고 활성 전체에서 모은다 — 경계가 더 많아지면 구간이 잘게 나뉠 뿐 결과는 틀리지 않는다.
+     */
+    private static final String INCOME_THRESHOLDS_SQL = """
+            SELECT DISTINCT earn_max_amt
+            FROM policy
+            WHERE active = TRUE AND earn_cnd_se_cd = '0043002' AND earn_max_amt > 0
+            ORDER BY earn_max_amt
+            """;
+
     private final NamedParameterJdbcTemplate jdbc;
     private final CategoryCatalog catalog;
 
@@ -157,6 +169,13 @@ public class PolicyMatchRepository {
                         rs.getString("support_content")))
                 .stream()
                 .findFirst();
+    }
+
+    /** 소득 상한 경계값, 오름차순 (12/17 매칭 결과 캐시). */
+    public long[] incomeThresholds() {
+        return jdbc.queryForList(INCOME_THRESHOLDS_SQL, new MapSqlParameterSource(), Long.class).stream()
+                .mapToLong(Long::longValue)
+                .toArray();
     }
 
     /** 존재하지 않는 시도 코드(예: 통합 전 옛 코드 "46")를 조용한 빈 결과 대신 400 으로 돌려보내기 위해 쓴다. */
