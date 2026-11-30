@@ -2,6 +2,7 @@ package kr.hojun.policymatch.normalize;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -64,6 +65,23 @@ class PolicyNormalizerTest {
         assertTrue(active("T-N-OTHER-CAT"), "취업처럼 닫힌 탭의 분류여도 적재한다");
         assertFalse(exists("T-N-UNAPPROVED"), "승인되지 않은 정책은 적재하지 않는다");
         assertFalse(exists("T-N-GONE"), "마지막 성공 수집 이후로 안 보인 정책은 적재하지 않는다");
+    }
+
+    // ---------- 신청기간 구분 (12/20, D-033 ⑤) ----------
+
+    @Test
+    void 신청기간_구분_코드를_그대로_옮긴다() {
+        // 온통청년은 상시(0057002) · 마감(0057003)이면 aplyYmd 를 비워 보낸다 → 날짜만으로는 둘을 구분할 수 없다
+        jdbc.update("UPDATE policy_raw SET raw_json = JSON_SET(raw_json, '$.aplyPrdSeCd', '0057003') "
+                + "WHERE source = 'youth' AND policy_no = 'T-N-IN'");
+        normalizer.normalize();
+
+        assertEquals("0057003", jdbc.queryForObject(
+                "SELECT apply_period_cd FROM policy WHERE source = 'youth' AND policy_no = 'T-N-IN'", String.class));
+        assertNull(jdbc.queryForObject(
+                "SELECT apply_period_cd FROM policy WHERE source = 'youth' AND policy_no = 'T-N-MULTI'", String.class),
+                "원본에 칸이 없으면 NULL");
+        assertTrue(active("T-N-IN"), "마감 코드여도 비활성하지 않는다(매칭에서도 빼지 않음)");
     }
 
     // ---------- 분류 (D-018) ----------

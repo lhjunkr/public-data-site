@@ -80,9 +80,9 @@ public class PolicyNormalizer implements SourceNormalizer {
                 earn_cnd_se_cd, earn_min_amt, earn_max_amt, earn_etc_cn,
                 description, support_content, apply_method, required_documents,
                 extra_qualification, etc_matters,
-                apply_period_text, apply_start_date, apply_end_date,
+                apply_period_text, apply_start_date, apply_end_date, apply_period_cd,
                 apply_url, ref_url, supervising_org, view_count
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) AS src
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) AS src
             ON DUPLICATE KEY UPDATE
                 title = src.title, category_large = src.category_large,
                 category_medium = src.category_medium,
@@ -94,6 +94,7 @@ public class PolicyNormalizer implements SourceNormalizer {
                 extra_qualification = src.extra_qualification, etc_matters = src.etc_matters,
                 apply_period_text = src.apply_period_text,
                 apply_start_date = src.apply_start_date, apply_end_date = src.apply_end_date,
+                apply_period_cd = src.apply_period_cd,
                 apply_url = src.apply_url, ref_url = src.ref_url,
                 supervising_org = src.supervising_org, view_count = src.view_count,
                 active = TRUE
@@ -334,6 +335,7 @@ public class PolicyNormalizer implements SourceNormalizer {
                 periodText,
                 start,
                 end,
+                text(n, "aplyPrdSeCd"),   // 12/20 (D-033): 상시 0057002 · 마감 0057003 이면 aplyYmd 가 비어 있다
                 text(n, "aplyUrlAddr"),
                 text(n, "refUrlAddr1"),
                 text(n, "sprvsnInstCdNm"),

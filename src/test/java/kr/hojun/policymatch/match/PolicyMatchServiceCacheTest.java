@@ -33,7 +33,7 @@ class PolicyMatchServiceCacheTest {
         public List<MatchedPolicy> match(int age, String sido, Long income, String job) {
             matches.incrementAndGet();
             return List.of(new MatchedPolicy(1, "정책", "주거", "전월세", null, null, null,
-                    IncomeStatus.UNKNOWN, null, false, List.of("housing.rent"), "youth"));
+                    IncomeStatus.UNKNOWN, null, false, List.of("housing.rent"), "youth", null, null, false, false));
         }
 
         @Override
