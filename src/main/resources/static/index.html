@@ -181,6 +181,13 @@
   }
   .sort.active { border-color: #333; color: #111; font-weight: 600; }
 
+  /* 결과 안 키워드 (12/21, D-034) */
+  .keyword { margin: 0 2px 10px; }
+  .keyword[hidden] { display: none; }
+  .keyword input { border-color: #ccd6e4; border-radius: 18px; padding: 8px 14px; font-size: 14px; }
+  #empty { font-size: 14px; color: #666; margin: 4px 2px 12px; }
+  #empty:empty { display: none; }
+
   #results { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
   .card {
     background: #fff;
@@ -315,9 +322,13 @@
 <p id="error"></p>
 <p id="summary"></p>
 <p id="hint"></p>
+<div id="keyword-box" class="keyword" hidden>
+  <input type="search" id="keyword" maxlength="50" placeholder="결과 안에서 찾기 (예: 월세, 인턴)" aria-label="결과 안에서 키워드로 찾기" autocomplete="off">
+</div>
 <div id="tabs" class="filter-row" role="group" aria-label="분야"></div>
 <div id="chips" class="filter-row" role="group" aria-label="세부 분야"></div>
 <div id="sort" class="filter-row" role="group" aria-label="정렬"></div>
+<p id="empty"></p>
 <ul id="results"></ul>
 <button type="button" id="more" class="more" hidden></button>
 
@@ -385,6 +396,9 @@
   const sortEl = document.getElementById("sort");
   const hintEl = document.getElementById("hint");
   const moreBtn = document.getElementById("more");
+  const keywordBox = document.getElementById("keyword-box");
+  const keywordInput = document.getElementById("keyword");
+  const emptyEl = document.getElementById("empty");
   const updatedEl = document.getElementById("updated");
 
   const PAGE_SIZE = 20;      // 한 번에 그리는 카드 수. 휴대폰에서 485건을 한꺼번에 그리지 않는다
@@ -510,6 +524,8 @@
   let activeTab = "all";     // "all" 또는 탭 코드
   let activeChip = "all";    // "all" 또는 칩 코드
   let sortMode = "popular";  // "popular"(서버가 준 순서) 또는 "deadline". 새로 검색해도 고른 정렬을 유지한다
+  let keyword = "";          // 결과 안 키워드 (12/21). 서버로 보내지 않는다. 새로 검색하면 비운다
+  let lastQuery = null;      // 지금 화면에 결과가 나와 있는 검색 조건 {age, sido, income?, job?} — 폼 값이 아니라 결과의 조건
 
   async function loadCategories() {
     try {
@@ -555,32 +571,34 @@
     return b;
   }
 
-  // 탭과 칩에는 건수를 붙이고, 0건인 것은 아예 그리지 않는다
+  // 탭과 칩에는 건수를 붙이고, 0건인 것은 그리지 않는다. 건수는 키워드로 좁힌 목록 기준이다(12/21).
+  // 지금 고른 탭 · 칩은 0건이어도 그린다 — 키워드나 주소 복원으로 0건이 돼도 어디에 있는지 보이게
   function renderFilters() {
     tabsEl.textContent = "";
     chipsEl.textContent = "";
     if (currentPolicies.length === 0 || catalog.length === 0) return;
+    const base = keywordPolicies();
 
-    tabsEl.appendChild(filterButton("tab", "전체", currentPolicies.length, activeTab === "all",
-      function () { activeTab = "all"; activeChip = "all"; trackTab("all"); renderPage(); }));
+    tabsEl.appendChild(filterButton("tab", "전체", base.length, activeTab === "all",
+      function () { activeTab = "all"; activeChip = "all"; trackTab("all"); changeView(); }));
     for (const tab of catalog) {
-      const n = currentPolicies.filter(function (p) { return inTab(p, tab.code); }).length;
-      if (n === 0) continue;
+      const n = base.filter(function (p) { return inTab(p, tab.code); }).length;
+      if (n === 0 && tab.code !== activeTab) continue;
       tabsEl.appendChild(filterButton("tab", tab.name, n, activeTab === tab.code,
-        function () { activeTab = tab.code; activeChip = "all"; trackTab(tab.code); renderPage(); }));
+        function () { activeTab = tab.code; activeChip = "all"; trackTab(tab.code); changeView(); }));
     }
 
     if (activeTab === "all") return;
     const tab = catalog.find(function (t) { return t.code === activeTab; });
     if (!tab) return;
-    const tabPolicies = currentPolicies.filter(function (p) { return inTab(p, tab.code); });
+    const tabPolicies = base.filter(function (p) { return inTab(p, tab.code); });
     chipsEl.appendChild(filterButton("chip", "전체", tabPolicies.length, activeChip === "all",
-      function () { activeChip = "all"; renderPage(); }));
+      function () { activeChip = "all"; changeView(); }));
     for (const chip of (tab.chips || [])) {
       const n = tabPolicies.filter(function (p) { return chipsOf(p).includes(chip.code); }).length;
-      if (n === 0) continue;
+      if (n === 0 && chip.code !== activeChip) continue;
       chipsEl.appendChild(filterButton("chip", chip.name, n, activeChip === chip.code,
-        function () { activeChip = chip.code; trackTab(chip.code); renderPage(); }));
+        function () { activeChip = chip.code; trackTab(chip.code); changeView(); }));
     }
   }
 
@@ -604,7 +622,7 @@
       b.addEventListener("click", function () {
         if (sortMode === s.code) return;
         sortMode = s.code;
-        renderPage();
+        changeView();
       });
       sortEl.appendChild(b);
     }
@@ -618,7 +636,7 @@
   // 지금 탭 · 칩에서 보일 정책을 고른 정렬로. sort() 는 같은 값끼리 원래 순서를 지키므로(안정 정렬)
   // 마감일이 같은 정책끼리는 인기순이 유지된다
   function visiblePolicies() {
-    const visible = currentPolicies.filter(isVisible);
+    const visible = keywordPolicies().filter(isVisible);
     if (sortMode !== "deadline") return visible;
     return visible.slice().sort(function (a, b) { return endKey(a).localeCompare(endKey(b)); });
   }
@@ -626,6 +644,10 @@
   function renderList() {
     resultsEl.textContent = "";
     appendCards(0);
+    // 결과는 있는데 키워드 · 탭 · 칩으로 0건이 된 경우 (검색 결과 자체가 0건이면 summary 가 안내한다)
+    emptyEl.textContent = (currentPolicies.length > 0 && visiblePolicies().length === 0)
+      ? (keyword !== "" ? "'" + keyword + "'(이)가 들어간 정책이 없습니다. 다른 낱말로 찾거나 키워드를 지워 보세요." : "이 분야에는 정책이 없습니다.")
+      : "";
   }
 
   // from 번째부터 shown 번째까지 카드를 붙이고 "더 보기" 버튼을 고친다
@@ -647,10 +669,65 @@
   // 새로 검색하거나 탭 · 칩 · 정렬을 바꾸면 처음 20건부터 다시 보여 준다
   function renderPage() {
     shown = PAGE_SIZE;
+    keywordBox.hidden = currentPolicies.length === 0;
+    renderSummary();
     renderFilters();
     renderSort();
     renderList();
   }
+
+  // 탭 · 칩 · 정렬 · 키워드를 바꿨을 때: 다시 그리고 주소를 고친다(뒤로 가기 기록은 늘리지 않음)
+  function changeView() {
+    renderPage();
+    writeUrlState("replace");
+  }
+
+  // 결과가 있을 때만 건수를 쓴다(0건 · 검색 중 문구는 renderResults · runSearch 가 쓴다)
+  function renderSummary() {
+    if (currentPolicies.length === 0) return;
+    summaryEl.textContent = keyword === ""
+      ? "총 " + currentPolicies.length + "건"
+      : "총 " + currentPolicies.length + "건 중 '" + keyword + "' " + keywordPolicies().length + "건";
+  }
+
+  // ---- 결과 안 키워드 (12/21, D-034) --------------------------------------------
+  // 받은 결과를 화면에서만 좁힌다. 서버로 보내지 않고 사용 지표에도 세지 않는다(자유 입력이라 개인정보가 섞일 수 있음).
+  // 제목 · 분류 이름 · 출처 이름에서 찾고, 띄어쓰기와 대소문자는 무시한다. 낱말이 여럿이면 모두 들어 있어야 한다(AND).
+  const KEYWORD_MAX = 50;
+  const searchTextCache = new WeakMap();   // 정책 → 찾기용 글자. 검색마다 새 객체가 오므로 지난 결과는 저절로 버려진다
+
+  function normalizeText(text) {
+    return String(text == null ? "" : text).normalize("NFC").toLowerCase().replace(/\s+/g, "");
+  }
+
+  function searchText(policy) {
+    let text = searchTextCache.get(policy);
+    if (text === undefined) {
+      text = normalizeText([policy.title, categoryLabel(policy), SOURCE_LABEL[policy.source] || ""].join(" "));
+      searchTextCache.set(policy, text);
+    }
+    return text;
+  }
+
+  function keywordPolicies() {
+    const tokens = keyword.split(/\s+/).map(normalizeText).filter(function (t) { return t !== ""; });
+    if (tokens.length === 0) return currentPolicies;
+    return currentPolicies.filter(function (p) {
+      const text = searchText(p);
+      return tokens.every(function (t) { return text.includes(t); });
+    });
+  }
+
+  let keywordTimer = null;
+  keywordInput.addEventListener("input", function () {
+    clearTimeout(keywordTimer);
+    keywordTimer = setTimeout(function () {   // 글자마다 다시 그리지 않고 0.2초 멈추면
+      const value = keywordInput.value.trim().slice(0, KEYWORD_MAX);
+      if (value === keyword) return;
+      keyword = value;
+      changeView();
+    }, 200);
+  });
 
   // 카드에 보일 분류: "주거 · 전월세" (묶음표 이름). 분류 정보가 없으면 원본 대분류 > 중분류
   //  - 같은 탭의 칩이 여럿이면 탭 이름은 한 번만: "공공기관 채용 · 비정규직 · 신입 가능" (12/15)
@@ -873,23 +950,27 @@
 
   // ---- 결과 렌더링 ---------------------------------------------------------
 
-  // query: 이번 검색에 선택 항목을 넣었는지 { job: true/false, income: true/false }
-  function renderResults(data, query) {
+  // query: 이번 검색 조건 {age, sido, income?, job?} — 선택 항목은 넣었을 때만 키가 있다
+  // view: 주소에서 읽은 탭 · 칩 · 정렬 · 키워드(12/21). null 이면 탭 · 칩 · 키워드는 처음으로, 정렬은 그대로
+  function renderResults(data, query, view) {
     currentPolicies = Array.isArray(data.policies) ? data.policies : [];
+    lastQuery = query;
     activeTab = "all";
     activeChip = "all";
+    keyword = "";
+    if (view) applyView(view);
+    keywordInput.value = keyword;
 
     if (currentPolicies.length === 0) {
       summaryEl.textContent = "조건에 맞는 정책이 없습니다";
-      hintEl.textContent = (query.job || query.income)
+      hintEl.textContent = ("job" in query || "income" in query)
         ? "취업 상태를 '선택 안 함'으로 바꾸거나 연소득을 비우면 더 넓게 찾을 수 있습니다."
         : "나이와 시도를 다시 확인해 주세요. 신청 기간이 끝난 정책은 결과에서 빠집니다.";
       renderPage();
       return;
     }
 
-    summaryEl.textContent = "총 " + currentPolicies.length + "건";
-    hintEl.textContent = query.income
+    hintEl.textContent = ("income" in query)
       ? ""
       : "연소득을 입력하면 금액 기준이 있는 정책의 소득 조건을 자동으로 비교합니다.";
     renderPage();
@@ -913,30 +994,40 @@
 
   // ---- 폼 제출 (매칭 API) --------------------------------------------------
 
-  form.addEventListener("submit", async function (event) {
-    event.preventDefault();
+  // ---- 검색 (12/21: 폼 제출 · 주소 복원 · 뒤로 가기가 같은 함수를 쓴다) ------------------
+  let searchSeq = 0;   // 늦게 도착한 이전 응답이 새 결과를 덮어쓰지 않게
+
+  function queryFromForm() {
+    const query = { age: Number(ageInput.value), sido: sidoSelect.value };
+    if (jobSelect.value !== "") query.job = jobSelect.value;      // "선택 안 함"이면 키를 뺀다 → 취업 상태로 거르지 않음
+    const incomeRaw = incomeInput.value.trim();
+    if (incomeRaw !== "") query.income = Number(incomeRaw);        // 비어 있으면 키를 뺀다
+    return query;
+  }
+
+  function fillForm(query) {
+    ageInput.value = String(query.age);
+    sidoSelect.value = query.sido;
+    jobSelect.value = "job" in query ? query.job : "";
+    incomeInput.value = "income" in query ? String(query.income) : "";
+  }
+
+  function sameQuery(a, b) {
+    if (!a || !b) return false;
+    return a.age === b.age && a.sido === b.sido
+      && ("income" in a ? a.income : null) === ("income" in b ? b.income : null)
+      && ("job" in a ? a.job : null) === ("job" in b ? b.job : null);
+  }
+
+  // historyMode: "push"(새 검색 → 뒤로 가기로 이전 결과에 돌아올 수 있게) · "replace"(주소에서 복원 → 주소만 정리)
+  async function runSearch(query, historyMode, view) {
+    const seq = ++searchSeq;
     clearError();
     summaryEl.textContent = "";
     hintEl.textContent = "";
     currentPolicies = [];
+    lastQuery = null;
     renderPage();
-
-    // 요청 바디 구성
-    const body = {
-      age: Number(ageInput.value),
-      sido: sidoSelect.value
-    };
-
-    // job: "선택 안 함"이면 키 자체를 뺀다 → 취업 상태로 거르지 않음
-    if (jobSelect.value !== "") {
-      body.job = jobSelect.value;
-    }
-
-    // income: 입력칸이 비어 있으면 키 자체를 뺀다
-    const incomeRaw = incomeInput.value.trim();
-    if (incomeRaw !== "") {
-      body.income = Number(incomeRaw);
-    }
 
     submitBtn.disabled = true;
     submitBtn.textContent = "검색 중...";
@@ -945,10 +1036,11 @@
       const response = await fetch("/api/v1/policies/match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
+        body: JSON.stringify(query)
       });
 
       const data = await response.json().catch(function () { return null; });
+      if (seq !== searchSeq) return;   // 그사이 다른 검색이 시작됐다
 
       if (!response.ok) {
         const msg = data && data.message ? data.message : "요청을 처리하지 못했습니다.";
@@ -956,14 +1048,132 @@
         return;
       }
 
-      renderResults(data || {}, { job: "job" in body, income: "income" in body });
+      renderResults(data || {}, query, view);
+      writeUrlState(historyMode);
     } catch (e) {
-      showError("서버에 연결할 수 없습니다");
+      if (seq === searchSeq) showError("서버에 연결할 수 없습니다");
     } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = "정책 찾기";
+      if (seq === searchSeq) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "정책 찾기";
+      }
     }
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    runSearch(queryFromForm(), "push", null);
   });
+
+  // ---- 주소 상태 (12/21, D-034) ---------------------------------------------------
+  // 검색 조건 · 탭 · 칩 · 정렬 · 키워드를 주소의 # 뒤에 담는다. 예: /#age=25&sido=11&tab=housing&sort=deadline&q=월세
+  //  - # 뒤(fragment)는 브라우저가 서버로 보내지 않는다 → 나이 · 연소득이 서버 · 프록시 로그나
+  //    다른 사이트로 가는 Referer 에 실리지 않는다(D-024). 새로고침 · 링크 공유 · 뒤로 가기에는 그대로 쓰인다.
+  //  - 새 검색은 기록을 하나 늘리고(push), 탭 · 칩 · 정렬 · 키워드는 지금 기록만 고친다(replace)
+  //  - 주소의 값은 화면이 직접 확인한다: 나이 0 ~ 120 정수 · 목록에 있는 시도 · 취업 상태 · 탭 · 칩. 틀린 선택 항목은 빼고 찾는다
+  const STATE_KEYS = ["age", "sido", "income", "job", "tab", "chip", "sort", "q"];
+
+  function readUrlState() {
+    const params = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const state = {};
+    for (const key of STATE_KEYS) {
+      const value = params.get(key);
+      if (value !== null && value !== "") state[key] = value;
+    }
+    return state;
+  }
+
+  function stateToHash() {
+    if (!lastQuery) return "";
+    const params = new URLSearchParams();
+    params.set("age", String(lastQuery.age));
+    params.set("sido", lastQuery.sido);
+    if ("income" in lastQuery) params.set("income", String(lastQuery.income));
+    if ("job" in lastQuery) params.set("job", lastQuery.job);
+    if (activeTab !== "all") params.set("tab", activeTab);
+    if (activeChip !== "all") params.set("chip", activeChip);
+    if (sortMode !== "popular") params.set("sort", sortMode);
+    if (keyword !== "") params.set("q", keyword);
+    return "#" + params.toString();
+  }
+
+  function writeUrlState(historyMode) {
+    if (!lastQuery) return;
+    const hash = stateToHash();
+    if (hash === location.hash) return;
+    try {
+      const url = location.pathname + location.search + hash;
+      if (historyMode === "push") history.pushState(null, "", url);
+      else history.replaceState(null, "", url);
+    } catch (e) { /* 주소를 못 고쳐도 화면은 그대로 쓴다 */ }
+  }
+
+  function hasOption(select, value) {
+    if (typeof value !== "string" || value === "") return false;
+    return Array.from(select.options).some(function (o) { return o.value === value; });
+  }
+
+  // 주소의 값 → 검색 조건. 나이 · 시도가 틀리면 null(검색하지 않음)
+  function queryFromState(state) {
+    if (!/^\d{1,3}$/.test(state.age || "")) return null;
+    const age = Number(state.age);
+    if (age > 120) return null;                       // 서버와 같은 범위 (PolicyMatchService 0 ~ 120)
+    if (!hasOption(sidoSelect, state.sido)) return null;
+    const query = { age: age, sido: state.sido };
+    if (/^\d{1,9}$/.test(state.income || "")) query.income = Number(state.income);
+    if (hasOption(jobSelect, state.job)) query.job = state.job;
+    return query;
+  }
+
+  // 주소의 탭 · 칩 · 정렬 · 키워드. 목록에 없는 탭 · 칩은 '전체'로
+  function applyView(state) {
+    activeTab = "all";
+    activeChip = "all";
+    if (state.tab && catalog.some(function (t) { return t.code === state.tab; })) {
+      activeTab = state.tab;
+      if (state.chip && chipInfo[state.chip] && chipInfo[state.chip].tab.code === state.tab) {
+        activeChip = state.chip;
+      }
+    }
+    if (state.sort === "deadline" || state.sort === "popular") sortMode = state.sort;
+    keyword = typeof state.q === "string" ? state.q.trim().slice(0, KEYWORD_MAX) : "";
+  }
+
+  // 결과를 지우고 처음 화면으로 (뒤로 가기로 검색 전 주소에 돌아왔을 때)
+  function clearResults() {
+    searchSeq++;
+    currentPolicies = [];
+    lastQuery = null;
+    keyword = "";
+    keywordInput.value = "";
+    summaryEl.textContent = "";
+    hintEl.textContent = "";
+    form.reset();
+    submitBtn.disabled = false;
+    submitBtn.textContent = "정책 찾기";
+    renderPage();
+  }
+
+  // 주소(# 뒤)에 맞춰 화면을 만든다. 첫 방문 · 새로고침 · 뒤로/앞으로 가기에서 부른다
+  async function restoreFromUrl() {
+    const state = readUrlState();
+    const query = queryFromState(state);
+    if (!query) {
+      if (state.age !== undefined || state.sido !== undefined) {
+        showError("주소에 담긴 검색 조건을 읽을 수 없습니다. 나이와 시도를 골라 다시 찾아 주세요.");
+      }
+      if (lastQuery) clearResults();
+      return;
+    }
+    fillForm(query);
+    if (sameQuery(query, lastQuery)) {   // 조건이 같으면 서버를 다시 부르지 않고 탭 · 칩 · 정렬 · 키워드만 맞춘다
+      applyView(state);
+      keywordInput.value = keyword;
+      changeView();
+      return;
+    }
+    await runSearch(query, "replace", state);
+  }
 
   // ---- 의견 보내기 (D-024) -------------------------------------------------------
   // POST /api/v1/feedback {message, email?, consent, website}
@@ -1060,10 +1270,10 @@
   });
 
   // 초기화
-  loadSido();
-  loadJobStatuses();
-  loadCategories();
+  // 시도 · 취업 상태 · 분류 목록이 와야 주소의 값을 확인할 수 있다 → 셋을 기다린 뒤 주소에서 복원 (12/21)
+  Promise.all([loadSido(), loadJobStatuses(), loadCategories()]).then(restoreFromUrl);
   loadDataStatus();
+  window.addEventListener("popstate", function () { restoreFromUrl(); });
 })();
 </script>
 
