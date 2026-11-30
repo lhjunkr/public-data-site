@@ -3,8 +3,10 @@ package kr.hojun.policymatch.match;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -299,6 +301,73 @@ class PolicyMatchRepositoryTest {
     void 없는_id는_빈_결과() {
         // id 는 1 부터 자동으로 늘어나므로 0 번 정책은 없다
         assertTrue(repository.findDetail(0).isEmpty());
+    }
+
+    // ---------- 정렬 · 배지 (12/20, D-033) ----------
+
+    @Test
+    void 마감일과_접수_시작일을_날짜로_준다() {
+        LocalDate today = jdbc.queryForObject("SELECT CURDATE()", LocalDate.class);
+        insert("T-UPCOMING", "Y", 0, 0, "0043001", 0L, 0L, 10, "99001");
+        jdbc.update("UPDATE policy SET apply_start_date = DATE_ADD(CURDATE(), INTERVAL 3 DAY) WHERE policy_no = 'T-UPCOMING'");
+
+        assertEquals(today, find("T-END-TODAY", null).applyEndDate());
+        assertEquals(today.plusDays(3), find("T-UPCOMING", null).applyStartDate(), "접수 시작 전 → 화면은 '접수 예정'");
+        assertEquals(today.plusDays(10), find("T-UPCOMING", null).applyEndDate());
+        assertNull(find("T-NO-AGE-LIMIT", null).applyEndDate(), "마감일이 없으면 null → 화면은 '상시'");
+    }
+
+    @Test
+    void 나이_무관은_매칭과_같은_규칙으로_정한다() {
+        // D-015: 최소 · 최대가 모두 0 또는 없음이면 경계가 없다. age_limit_yn(Y/N)은 보지 않는다
+        assertTrue(find("T-NO-AGE-LIMIT", null).ageFree(), "Y 0/0");
+        assertTrue(find("T-N-ZERO", null).ageFree(), "N 0/0");
+        assertTrue(find("T-AGE-NULL", null).ageFree(), "값 없음");
+        assertFalse(find("T-AGE-19-39", null).ageFree(), "19 ~ 39세");
+        assertFalse(find("T-18-UP", null).ageFree(), "18세 이상");
+        assertFalse(find("T-AGE-FLIP", null).ageFree(), "뒤집힌 값은 판단할 수 없을 뿐 나이 무관이 아니다");
+    }
+
+    @Test
+    void 나이_칸이_없는_출처는_비어_있어도_나이_무관이_아니다() {
+        insert("T-ALIO-AGE", "Y", null, null, "0043001", 0L, 0L, null, "99001");
+        insert("T-KSTARTUP-AGE", "N", null, null, "0043001", 0L, 0L, null, "99001");
+        jdbc.update("UPDATE policy SET source = 'alio' WHERE policy_no = 'T-ALIO-AGE'");
+        jdbc.update("UPDATE policy SET source = 'kstartup' WHERE policy_no = 'T-KSTARTUP-AGE'");
+
+        assertFalse(find("T-ALIO-AGE", null).ageFree(), "잡알리오는 원본에 나이 칸이 없다 → 비어 있는 것은 '모름'");
+        assertTrue(find("T-KSTARTUP-AGE", null).ageFree(), "K-Startup 세 구간 모두 → 나이 무관 (KstartupAge)");
+    }
+
+    @Test
+    void 마감일이_없는데_원본이_마감이면_빼지_않고_신청기간_확인으로_표시한다() {
+        insert("T-PERIOD-CLOSED", "Y", 0, 0, "0043001", 0L, 0L, null, "99001");
+        insert("T-PERIOD-ALWAYS", "Y", 0, 0, "0043001", 0L, 0L, null, "99001");
+        insert("T-PERIOD-DATED", "Y", 0, 0, "0043001", 0L, 0L, 10, "99001");
+        jdbc.update("UPDATE policy SET apply_period_cd = '0057003' WHERE policy_no IN ('T-PERIOD-CLOSED', 'T-PERIOD-DATED')");
+        jdbc.update("UPDATE policy SET apply_period_cd = '0057002' WHERE policy_no = 'T-PERIOD-ALWAYS'");
+
+        assertTrue(find("T-PERIOD-CLOSED", null).periodNeedsCheck(), "결과에 남고(find 가 찾음) 표시만 한다");
+        assertFalse(find("T-PERIOD-ALWAYS", null).periodNeedsCheck(), "상시(0057002)");
+        assertFalse(find("T-PERIOD-DATED", null).periodNeedsCheck(), "마감일이 있으면 날짜를 따른다");
+        assertFalse(find("T-NO-AGE-LIMIT", null).periodNeedsCheck(), "코드가 없으면(다른 출처 · 정규화 전) 지금처럼 상시");
+    }
+
+    @Test
+    void 조회수가_많은_순이고_같으면_마감이_가까운_순_상시와_조회수_없는_공고는_뒤() {
+        insert("T-SORT-D10", "Y", 0, 0, "0043001", 0L, 0L, 10, "99001");
+        insert("T-SORT-D3", "Y", 0, 0, "0043001", 0L, 0L, 3, "99001");
+        insert("T-SORT-ANYTIME", "Y", 0, 0, "0043001", 0L, 0L, null, "99001");
+        insert("T-SORT-HOT", "Y", 0, 0, "0043001", 0L, 0L, 30, "99001");
+        insert("T-SORT-NOVIEW", "Y", 0, 0, "0043001", 0L, 0L, 1, "99001");
+        jdbc.update("UPDATE policy SET view_count = 100 WHERE policy_no = 'T-SORT-HOT'");
+        jdbc.update("UPDATE policy SET view_count = NULL, source = 'alio' WHERE policy_no = 'T-SORT-NOVIEW'");
+
+        List<String> order = repository.match(25, SIDO, null, null).stream()
+                .map(MatchedPolicy::title)
+                .filter(t -> t.startsWith("T-SORT-"))
+                .toList();
+        assertEquals(List.of("T-SORT-HOT", "T-SORT-D3", "T-SORT-D10", "T-SORT-ANYTIME", "T-SORT-NOVIEW"), order);
     }
 
     // ---------- 도우미 ----------

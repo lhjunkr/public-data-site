@@ -1,11 +1,13 @@
 package kr.hojun.policymatch.match;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import kr.hojun.policymatch.category.CategoryCatalog;
+import kr.hojun.policymatch.collect.Source;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -46,15 +48,28 @@ import org.springframework.stereotype.Repository;
  * 긴 글 (D-027) — support_content · extra_qualification 은 목록에서 읽지 않는다.
  *  - 지원 내용은 상세 조회(findDetail)로 정책 하나씩만 내준다.
  *  - 확인 필요(needsCheck)는 SQL 에서 참/거짓(1/0)으로 계산한다.
+ *
+ * 정렬 · 배지 (12/20, D-033) — 서버가 내보내는 순서가 화면의 "인기순"이다. 화면은 이 순서를 그대로 두고,
+ *  "마감 임박순"만 받은 목록을 마감일로 다시 줄 세운다(전체 결과가 이미 화면에 있으므로 서버를 다시 부르지 않는다).
+ *  - 인기 = 원본 조회수(온통청년 inqCnt) 많은 순. 조회수가 없는 공고형 4개 출처는 MySQL 이 NULL 을 DESC 의 맨 뒤에 둔다.
+ *  - 조회수가 같거나 없으면 마감이 가까운 순, 상시(마감일 없음)는 그 뒤, 마지막은 id.
+ *    12/15 에 남긴 문제(공공기관 채용 탭에서 오래된 상시 공고가 번호 순으로 앞에 옴)를 기본 정렬에서도 푼다.
+ *  - 나이 무관(age_free)은 위 나이 조건과 같은 규칙으로 SQL 에서 계산한다. 원본에 나이 칸이 있는 출처(:ageSources)만 참이 될 수 있다.
+ *    마이홈 · 잡알리오 · 지방공공기관은 나이 칸이 없어 비워 둔 것이라(D-029 ③) "제한 없음"이 아니라 "모름"이다.
+ *  - 신청기간 확인(period_needs_check): 마감일이 없는데 온통청년 신청기간 구분이 '마감'(0057003)인 정책.
+ *    결과에서 빼지 않고 표시만 한다 — 0057003 에 지금도 운영 중인 정책(국민내일배움카드 · 구직급여 등)이 섞여 있다(11/30 측정, D-033 ⑤).
  */
 @Repository
 public class PolicyMatchRepository {
 
     private static final String MATCH_SQL = """
             SELECT p.id, p.source, p.title, p.category_large, p.category_medium,
-                   p.apply_period_text, p.apply_url, p.ref_url,
+                   p.apply_period_text, p.apply_start_date, p.apply_end_date, p.apply_url, p.ref_url,
                    p.earn_cnd_se_cd, p.earn_etc_cn,
                    (p.extra_qualification IS NOT NULL AND TRIM(p.extra_qualification) <> '') AS needs_check,
+                   (p.source IN (:ageSources)
+                      AND COALESCE(p.min_age, 0) = 0 AND COALESCE(p.max_age, 0) = 0) AS age_free,
+                   (p.apply_end_date IS NULL AND p.apply_period_cd = '0057003') AS period_needs_check,
                    CASE
                      WHEN p.earn_cnd_se_cd = '0043001'                              THEN 'MET'
                      WHEN p.earn_cnd_se_cd IS NULL OR p.earn_cnd_se_cd <> '0043002' THEN 'UNKNOWN'
@@ -80,7 +95,7 @@ public class PolicyMatchRepository {
                     OR EXISTS (
                         SELECT 1 FROM policy_job pj
                         WHERE pj.policy_id = p.id AND pj.job_code IN ('0013010', :job) ) )
-            ORDER BY p.view_count DESC, p.id
+            ORDER BY p.view_count DESC, p.apply_end_date IS NULL, p.apply_end_date, p.id
             """;
 
     /** 결과로 나간 정책들의 열린 칩 코드. IN (:ids) 는 목록 길이만큼 ? 로 펼쳐진다. */
@@ -120,6 +135,9 @@ public class PolicyMatchRepository {
             ORDER BY earn_max_amt
             """;
 
+    /** 원본에 나이 칸이 있는 출처 — 여기서만 "나이 무관"을 말할 수 있다 (12/20, D-033) */
+    static final List<String> AGE_SOURCES = List.of(Source.YOUTH.code(), Source.KSTARTUP.code());
+
     private final NamedParameterJdbcTemplate jdbc;
     private final CategoryCatalog catalog;
 
@@ -135,7 +153,8 @@ public class PolicyMatchRepository {
                 .addValue("sido", sido)
                 .addValue("income", income)    // null 이면 SQL 에서 :income IS NULL 이 참
                 .addValue("job", job)          // null 이면 :job IS NULL 이 참 → 취업 상태로 거르지 않음
-                .addValue("openChips", openChips);
+                .addValue("openChips", openChips)
+                .addValue("ageSources", AGE_SOURCES);
 
         List<MatchedPolicy> policies = jdbc.query(MATCH_SQL, params, (rs, rowNum) -> {
             IncomeStatus status = IncomeStatus.valueOf(rs.getString("income_status"));
@@ -152,7 +171,11 @@ public class PolicyMatchRepository {
                     "0043003".equals(rs.getString("earn_cnd_se_cd")) ? earnEtc : null,
                     rs.getBoolean("needs_check"),
                     List.of(),
-                    rs.getString("source"));
+                    rs.getString("source"),
+                    rs.getObject("apply_start_date", LocalDate.class),
+                    rs.getObject("apply_end_date", LocalDate.class),
+                    rs.getBoolean("age_free"),
+                    rs.getBoolean("period_needs_check"));
         });
         if (policies.isEmpty()) {
             return policies;

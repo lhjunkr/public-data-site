@@ -38,8 +38,9 @@ class PolicyMatchApiIntegrationTest {
         jdbc.update("INSERT INTO region (code, sido, name) VALUES ('99001','99','시험구1')");
         jdbc.update("""
                 INSERT INTO policy (policy_no, title, age_limit_yn, min_age, max_age,
-                                    earn_cnd_se_cd, earn_max_amt, view_count)
-                VALUES ('T-API', 'T-API', 'N', 19, 39, '0043002', 5000, 0)
+                                    earn_cnd_se_cd, earn_max_amt, view_count,
+                                    apply_start_date, apply_end_date)
+                VALUES ('T-API', 'T-API', 'N', 19, 39, '0043002', 5000, 0, '2026-01-01', '2099-12-31')
                 """);
         jdbc.update("""
                 INSERT INTO policy_region (policy_id, region_code)
@@ -69,6 +70,11 @@ class PolicyMatchApiIntegrationTest {
                 .andExpect(jsonPath("$.policies[0].title").value("T-API"))
                 .andExpect(jsonPath("$.policies[0].incomeStatus").value("NOT_MET"))
                 .andExpect(jsonPath("$.policies[0].categories[0]").value("housing.rent"))
+                // 12/20 (D-033): 날짜는 숫자 배열이 아니라 "YYYY-MM-DD" 글자로 나가야 화면이 그대로 비교한다
+                .andExpect(jsonPath("$.policies[0].applyStartDate").value("2026-01-01"))
+                .andExpect(jsonPath("$.policies[0].applyEndDate").value("2099-12-31"))
+                .andExpect(jsonPath("$.policies[0].ageFree").value(false))
+                .andExpect(jsonPath("$.policies[0].periodNeedsCheck").value(false))
                 .andExpect(jsonPath("$.policies[0].supportContent").doesNotExist());
     }
 

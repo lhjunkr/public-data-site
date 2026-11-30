@@ -170,6 +170,16 @@
     color: #444;
   }
   .chip.active { background: #e2ecf8; border-color: #1a5fb4; color: #1a5fb4; font-weight: 600; }
+  /* 정렬 (12/20, D-033) */
+  .sort {
+    padding: 5px 12px;
+    font-size: 13px;
+    border: 1px solid #e2e2e2;
+    border-radius: 14px;
+    background: #fff;
+    color: #666;
+  }
+  .sort.active { border-color: #333; color: #111; font-weight: 600; }
 
   #results { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
   .card {
@@ -201,6 +211,15 @@
   .badge-not-met { background: #fbe4e4; color: #c0192b; }
   .badge-unknown { background: #ececec; color: #666; }
   .badge-note { font-size: 12px; color: #888; }
+  /* 마감 · 나이 배지 (12/20, D-033). 소득 뱃지(연한 초록 · 연한 빨강 · 회색)와 헷갈리지 않는 색 */
+  .badge-today    { background: #c0192b; color: #fff; }
+  .badge-soon     { background: #ffe9d6; color: #a34a00; }
+  .badge-dday     { background: #e6effa; color: #1a5fb4; }
+  .badge-always   { background: #f1f1f1; color: #555; }
+  .badge-upcoming { background: #efe8fb; color: #5b3a9e; }
+  .badge-closed   { background: #ececec; color: #999; }
+  .badge-age      { background: #e0f3f1; color: #0f6e63; }
+  .badge-check    { background: #fff; color: #666; box-shadow: inset 0 0 0 1px #ccc; cursor: help; }
 
   .income-note { font-size: 13px; color: #555; margin-top: 8px; }
   .needs-check {
@@ -298,6 +317,7 @@
 <p id="hint"></p>
 <div id="tabs" class="filter-row" role="group" aria-label="분야"></div>
 <div id="chips" class="filter-row" role="group" aria-label="세부 분야"></div>
+<div id="sort" class="filter-row" role="group" aria-label="정렬"></div>
 <ul id="results"></ul>
 <button type="button" id="more" class="more" hidden></button>
 
@@ -362,6 +382,7 @@
   const resultsEl = document.getElementById("results");
   const tabsEl = document.getElementById("tabs");
   const chipsEl = document.getElementById("chips");
+  const sortEl = document.getElementById("sort");
   const hintEl = document.getElementById("hint");
   const moreBtn = document.getElementById("more");
   const updatedEl = document.getElementById("updated");
@@ -405,6 +426,31 @@
       fetch("/api/v1/usage/tab?code=" + encodeURIComponent(code), { method: "POST", keepalive: true })
         .catch(function () {});
     } catch (e) { /* 지표는 부가 기능 */ }
+  }
+
+  // ---- 날짜 (12/20, D-033) ------------------------------------------------------
+  // 마감 배지는 "한국 날짜" 기준이다. 휴대폰 시간대가 외국이어도 서버(CURDATE, +09:00)와 같은 날로 센다.
+  const KST_DATE = new Intl.DateTimeFormat("en-US",
+    { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" });
+
+  function todayKst() {
+    const parts = KST_DATE.formatToParts(new Date());
+    const get = function (type) { return parts.find(function (p) { return p.type === type; }).value; };
+    return get("year") + "-" + get("month") + "-" + get("day");   // 예: "2026-12-20"
+  }
+
+  function isIsoDate(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v); }
+
+  // 두 날짜("YYYY-MM-DD") 사이의 날 수 (to − from). 시각 없이 날짜만 UTC 로 세서 시간대 · 서머타임 영향이 없다
+  function daysBetween(fromIso, toIso) {
+    const f = fromIso.split("-").map(Number);
+    const t = toIso.split("-").map(Number);
+    return Math.round((Date.UTC(t[0], t[1] - 1, t[2]) - Date.UTC(f[0], f[1] - 1, f[2])) / 86400000);
+  }
+
+  function shortDate(iso) {
+    const p = iso.split("-");
+    return Number(p[1]) + "/" + Number(p[2]);   // "2026-12-03" → "12/3"
   }
 
   function clearError() { errorEl.textContent = ""; }
@@ -463,6 +509,7 @@
   let currentPolicies = [];  // 마지막 검색 결과 전체
   let activeTab = "all";     // "all" 또는 탭 코드
   let activeChip = "all";    // "all" 또는 칩 코드
+  let sortMode = "popular";  // "popular"(서버가 준 순서) 또는 "deadline". 새로 검색해도 고른 정렬을 유지한다
 
   async function loadCategories() {
     try {
@@ -537,6 +584,45 @@
     }
   }
 
+  // ---- 정렬 (12/20, D-033) ----------------------------------------------------
+  // 인기순 = 서버가 준 순서(원본 조회수 → 마감이 가까운 순). 마감 임박순은 받은 목록을 화면에서만 다시 줄 세운다
+  // (전체 결과가 이미 화면에 있으므로 서버를 다시 부르지 않는다 → 결과 캐시 키도 그대로).
+  const SORTS = [
+    { code: "popular", name: "인기순" },
+    { code: "deadline", name: "마감 임박순" }
+  ];
+
+  function renderSort() {
+    sortEl.textContent = "";
+    if (currentPolicies.length === 0) return;
+    for (const s of SORTS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "sort" + (sortMode === s.code ? " active" : "");
+      b.setAttribute("aria-pressed", sortMode === s.code ? "true" : "false");
+      b.textContent = s.name;
+      b.addEventListener("click", function () {
+        if (sortMode === s.code) return;
+        sortMode = s.code;
+        renderPage();
+      });
+      sortEl.appendChild(b);
+    }
+  }
+
+  // 마감일이 없으면(상시) 맨 뒤. "YYYY-MM-DD" 는 글자 순서가 곧 날짜 순서다
+  function endKey(policy) {
+    return isIsoDate(policy.applyEndDate) ? policy.applyEndDate : "9999-12-31";
+  }
+
+  // 지금 탭 · 칩에서 보일 정책을 고른 정렬로. sort() 는 같은 값끼리 원래 순서를 지키므로(안정 정렬)
+  // 마감일이 같은 정책끼리는 인기순이 유지된다
+  function visiblePolicies() {
+    const visible = currentPolicies.filter(isVisible);
+    if (sortMode !== "deadline") return visible;
+    return visible.slice().sort(function (a, b) { return endKey(a).localeCompare(endKey(b)); });
+  }
+
   function renderList() {
     resultsEl.textContent = "";
     appendCards(0);
@@ -544,7 +630,7 @@
 
   // from 번째부터 shown 번째까지 카드를 붙이고 "더 보기" 버튼을 고친다
   function appendCards(from) {
-    const visible = currentPolicies.filter(isVisible);
+    const visible = visiblePolicies();
     for (const policy of visible.slice(from, shown)) {
       resultsEl.appendChild(createCard(policy));
     }
@@ -558,10 +644,11 @@
     appendCards(from);   // 이미 그린 카드는 그대로 두고 뒤에만 붙인다 (펼친 상세가 접히지 않게)
   });
 
-  // 새로 검색하거나 탭 · 칩을 바꾸면 처음 20건부터 다시 보여 준다
+  // 새로 검색하거나 탭 · 칩 · 정렬을 바꾸면 처음 20건부터 다시 보여 준다
   function renderPage() {
     shown = PAGE_SIZE;
     renderFilters();
+    renderSort();
     renderList();
   }
 
@@ -622,6 +709,41 @@
     UNKNOWN:  { text: "소득 판단불가", cls: "badge-unknown" }
   };
 
+  // ---- 마감 · 나이 배지 (12/20, D-033) ----------------------------------------
+  //  - 접수 시작 전이면 마감보다 "언제부터"가 먼저 필요하다 → "접수 예정 · 12/3부터"
+  //  - 마감일이 없으면 상시. 공고형은 2050 · 2099년 이후 마감을 상시로 저장했다(D-029)
+  //    단, 온통청년 원본이 '마감'(0057003)이라고 한 정책은 상시라고 하지 않고 "신청기간 확인" (periodNeedsCheck, D-033 ⑤)
+  //  - 마감이 지난 정책은 서버가 거르지만, 자정을 넘겨 열어 둔 화면에서는 남아 있을 수 있다 → "마감"
+  function deadlineBadge(policy, today) {
+    if (isIsoDate(policy.applyStartDate) && daysBetween(today, policy.applyStartDate) > 0) {
+      return { text: "접수 예정 · " + shortDate(policy.applyStartDate) + "부터", cls: "badge-upcoming" };
+    }
+    if (!isIsoDate(policy.applyEndDate)) {
+      return policy.periodNeedsCheck === true ? PERIOD_CHECK_BADGE : { text: "상시", cls: "badge-always" };
+    }
+    const d = daysBetween(today, policy.applyEndDate);
+    if (d < 0) return { text: "마감", cls: "badge-closed" };
+    if (d === 0) return { text: "오늘 마감", cls: "badge-today" };
+    return { text: "D-" + d, cls: d <= 7 ? "badge-soon" : "badge-dday" };
+  }
+
+  const PERIOD_CHECK_BADGE = {
+    text: "신청기간 확인",
+    cls: "badge-check",
+    title: "원본(온통청년)에는 신청이 '마감'으로 되어 있지만 마감일이 없고, 지금도 운영 중인 정책이 섞여 있어 결과에 남겨 둡니다. 신청처에서 확인하세요."
+  };
+
+  // 나이 무관은 서버가 매칭과 같은 규칙으로 정한다(ageFree). 원본에 나이 칸이 없는 출처는 늘 false 다("모름")
+  const AGE_FREE_BADGE = { text: "나이 무관", cls: "badge-age" };
+
+  function createBadge(info) {
+    const span = document.createElement("span");
+    span.className = "badge " + info.cls;
+    span.textContent = info.text;
+    if (info.title) span.title = info.title;
+    return span;
+  }
+
   // ---- 정책 카드 생성 ------------------------------------------------------
 
   function createCard(policy) {
@@ -648,16 +770,15 @@
       li.appendChild(source);
     }
 
-    // 소득 뱃지 + (UNKNOWN일 때) 설명. 소득 조건이 없는 출처는 건너뛴다
+    // 배지 줄: 마감 · 나이 무관(모든 출처, 12/20) → 소득 뱃지 + (UNKNOWN일 때) 설명(소득 조건이 있는 온통청년만)
+    const badgeRow = document.createElement("div");
+    badgeRow.className = "badge-row";
+    badgeRow.appendChild(createBadge(deadlineBadge(policy, todayKst())));
+    if (policy.ageFree === true) {
+      badgeRow.appendChild(createBadge(AGE_FREE_BADGE));
+    }
     if (isYouth(policy)) {
-      const badgeRow = document.createElement("div");
-      badgeRow.className = "badge-row";
-
-      const badgeInfo = BADGE[policy.incomeStatus] || BADGE.UNKNOWN;
-      const badge = document.createElement("span");
-      badge.className = "badge " + badgeInfo.cls;
-      badge.textContent = badgeInfo.text;
-      badgeRow.appendChild(badge);
+      badgeRow.appendChild(createBadge(BADGE[policy.incomeStatus] || BADGE.UNKNOWN));
 
       if (policy.incomeStatus === "UNKNOWN") {
         const note = document.createElement("span");
@@ -666,8 +787,10 @@
           "소득 조건을 자동으로 비교할 수 없습니다(글로만 적힌 기준이거나, 연소득을 입력하지 않음). 원문을 확인하세요.";
         badgeRow.appendChild(note);
       }
-      li.appendChild(badgeRow);
+    }
+    li.appendChild(badgeRow);
 
+    if (isYouth(policy)) {
       // incomeNote (null이 아니면 그대로 표시)
       if (policy.incomeNote != null) {
         const incomeNote = document.createElement("div");
