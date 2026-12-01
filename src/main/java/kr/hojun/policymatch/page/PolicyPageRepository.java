@@ -1,0 +1,85 @@
+package kr.hojun.policymatch.page;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import kr.hojun.policymatch.category.CategoryCatalog;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * 정책 상세 페이지(/p/{id}, 12/22)가 읽는 값.
+ *
+ *  - 비활성 정책(선정 규칙에서 빠짐, D-014)은 내주지 않는다 → 페이지는 404. 매칭 목록 · 상세 API 와 같은 기준이다.
+ *  - 마감이 지난 정책은 내준다. 공유된 링크가 마감 다음 날 404 가 되면 받은 사람이 이유를 모른다 → 페이지가 "마감"을 보여 준다.
+ *  - 정책 하나 = 기본 키 조회 1번 + 칩 조회 1번. 매칭 SQL 처럼 무겁지 않다.
+ */
+@Repository
+public class PolicyPageRepository {
+
+    private static final String PAGE_SQL = """
+            SELECT id, source, title, category_large, category_medium, supervising_org,
+                   description, support_content, apply_method, extra_qualification,
+                   min_age, max_age, earn_cnd_se_cd, earn_min_amt, earn_max_amt, earn_etc_cn,
+                   apply_period_text, apply_period_cd, apply_start_date, apply_end_date,
+                   apply_url, ref_url
+            FROM policy
+            WHERE id = :id AND active = TRUE
+            """;
+
+    /** 열린 탭의 칩만. 매칭 결과(PolicyMatchRepository.CATEGORIES_SQL)와 같은 기준이다 */
+    private static final String CHIPS_SQL = """
+            SELECT category_code
+            FROM policy_category
+            WHERE policy_id = :id AND category_code IN (:openChips)
+            ORDER BY category_code
+            """;
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final CategoryCatalog catalog;
+
+    public PolicyPageRepository(NamedParameterJdbcTemplate jdbc, CategoryCatalog catalog) {
+        this.jdbc = jdbc;
+        this.catalog = catalog;
+    }
+
+    /** 없거나 비활성이면 빈 Optional */
+    public Optional<PolicyPageRow> find(long id) {
+        Optional<PolicyPageRow> row = jdbc.query(PAGE_SQL, new MapSqlParameterSource("id", id), (rs, rowNum) ->
+                        new PolicyPageRow(
+                                rs.getLong("id"),
+                                rs.getString("source"),
+                                rs.getString("title"),
+                                rs.getString("category_large"),
+                                rs.getString("category_medium"),
+                                rs.getString("supervising_org"),
+                                rs.getString("description"),
+                                rs.getString("support_content"),
+                                rs.getString("apply_method"),
+                                rs.getString("extra_qualification"),
+                                rs.getObject("min_age", Integer.class),
+                                rs.getObject("max_age", Integer.class),
+                                rs.getString("earn_cnd_se_cd"),
+                                rs.getObject("earn_min_amt", Long.class),
+                                rs.getObject("earn_max_amt", Long.class),
+                                rs.getString("earn_etc_cn"),
+                                rs.getString("apply_period_text"),
+                                rs.getString("apply_period_cd"),
+                                rs.getObject("apply_start_date", LocalDate.class),
+                                rs.getObject("apply_end_date", LocalDate.class),
+                                rs.getString("apply_url"),
+                                rs.getString("ref_url"),
+                                List.of()))
+                .stream()
+                .findFirst();
+        if (row.isEmpty()) {
+            return row;
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("id", id)
+                .addValue("openChips", catalog.openChipCodes());
+        List<String> chips = jdbc.queryForList(CHIPS_SQL, params, String.class);
+        return Optional.of(row.get().withChips(chips));
+    }
+}

@@ -14,6 +14,8 @@ public enum UsageMetric {
     APPLY("apply"),
     /** "참고 링크"로 나감 (/go/{id}?to=ref). 세부 = 정책 id */
     REF("ref"),
+    /** 정책 상세 페이지를 엶 (/p/{id}, 12/22). 세부 = 정책 id. 미리보기 봇이 연 것은 excluded/page 로 세진다 */
+    PAGE("page"),
     /** 사람이 아닌 요청이라 뺀 횟수. 세부 = 원래 지표 이름 */
     EXCLUDED("excluded");
 

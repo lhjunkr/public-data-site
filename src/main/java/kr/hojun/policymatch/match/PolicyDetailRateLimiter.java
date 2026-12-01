@@ -13,7 +13,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PolicyDetailRateLimiter extends SlidingWindowRateLimiter {
 
-    static final int MAX_PER_WINDOW = 30;
+    /** 상세 페이지 /p/{id} (12/22) 도 같은 한도 · 같은 카운터를 쓰고, 안내 문구에 이 값을 적는다 */
+    public static final int MAX_PER_WINDOW = 30;
     static final Duration WINDOW = Duration.ofMinutes(1);
 
     public PolicyDetailRateLimiter() {
