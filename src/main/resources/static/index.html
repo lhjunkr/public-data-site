@@ -255,6 +255,21 @@
     border: 1px solid #c9d8ee;
     border-radius: 14px;
   }
+  /* 즐겨찾기 (12/23, D-035) */
+  .top-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+  button.copy-link.fav-toggle[aria-pressed="true"],
+  button.feedback-open.fav-open.has-items { background: #fff8e1; color: #8a6400; border-color: #e0b100; }
+  .fav-note { font-size: 12px; color: #777; margin: 0 0 12px; }
+  .fav-empty { font-size: 14px; color: #666; padding: 18px 0; text-align: center; }
+  .fav-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .fav-item { border: 1px solid #eee; border-radius: 8px; padding: 12px; }
+  .fav-item .fav-title { font-weight: 700; font-size: 15px; color: #222; text-decoration: none; }
+  .fav-item .fav-title:hover { text-decoration: underline; }
+  .fav-item .fav-meta { font-size: 12px; color: #888; margin-top: 2px; }
+  .fav-item .badge-row { margin-top: 8px; }
+  .fav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; font-size: 13px; }
+  .fav-actions a { color: #1a5fb4; }
+  button.fav-remove { width: auto; padding: 0; font-size: 13px; background: none; color: #c0192b; border: 0; text-decoration: underline; }
 
   /* D-023: 신청처 확인 안내 · 출처 · 기준 시각 */
   .notice {
@@ -298,7 +313,10 @@
 
 <header class="top">
   <h1>청년정책 매칭</h1>
-  <button type="button" id="feedback-open" class="feedback-open">의견 보내기</button>
+  <div class="top-actions">
+    <button type="button" id="fav-open" class="feedback-open fav-open" hidden>★ 즐겨찾기 <span id="fav-count">0</span></button>
+    <button type="button" id="feedback-open" class="feedback-open">의견 보내기</button>
+  </div>
 </header>
 <p class="subtitle">나이·시도·취업 상태·소득으로 해당될 수 있는 정책을 찾아 드립니다.</p>
 
@@ -355,6 +373,19 @@
   <p><a href="/privacy.html"><strong>개인정보 처리방침</strong></a> · 문의 <a href="mailto:lhj020701@gmail.com">lhj020701@gmail.com</a></p>
 </footer>
 
+<!-- 즐겨찾기 창 (12/23, D-035). 이 브라우저의 localStorage 에만 있는 목록을 보여 준다 -->
+<div id="favorites" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="favorites-title">
+    <div class="sheet-head">
+      <h2 id="favorites-title">즐겨찾기</h2>
+      <button type="button" id="favorites-close" class="icon" aria-label="닫기">✕</button>
+    </div>
+    <p class="fav-note">이 브라우저에만 저장됩니다(서버로 보내지 않음). 마감일 · 제목은 저장할 때의 정보라 바뀌었을 수 있으니 상세 페이지에서 확인하세요. 브라우저의 사이트 데이터를 지우면 함께 지워집니다.</p>
+    <p id="favorites-empty" class="fav-empty" hidden>아직 저장한 정책이 없습니다. 검색 결과 카드의 ☆ 즐겨찾기를 누르면 여기에 모입니다.</p>
+    <ul id="favorites-list" class="fav-list"></ul>
+  </div>
+</div>
+
 <!-- 의견 보내기 창 (D-024) -->
 <div id="feedback" class="overlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
@@ -391,6 +422,7 @@
   </div>
 </div>
 
+<script src="/js/favorites.js?v=1223"></script>
 <script>
 (function () {
   "use strict";
@@ -479,10 +511,14 @@
     return ok;
   }
 
-  // 카드 아래 줄: "상세 페이지"(새 탭 — 목록 · 스크롤 위치를 잃지 않게) · "링크 복사"
-  function createShareRow(policyId) {
+  // 카드 아래 줄: "☆ 즐겨찾기"(12/23) · "상세 페이지"(새 탭 — 목록 · 스크롤 위치를 잃지 않게) · "링크 복사"
+  function createShareRow(policy) {
+    const policyId = policy.id;
     const row = document.createElement("div");
     row.className = "share-row";
+
+    const star = createFavButton(policy);
+    if (star) row.appendChild(star);
 
     const page = document.createElement("a");
     page.href = "/p/" + encodeURIComponent(policyId);
@@ -505,6 +541,164 @@
     });
     row.appendChild(copy);
     return row;
+  }
+
+  // ---- 즐겨찾기 (12/23, D-035) -------------------------------------------------
+  // 저장 · 읽기는 /js/favorites.js (상세 페이지와 같은 파일). 이 브라우저의 localStorage 에만 저장하고 서버로 보내지 않는다.
+  const favStore = window.ChajagaFavorites && window.ChajagaFavorites.available() ? window.ChajagaFavorites : null;
+  const favOpenButton = document.getElementById("fav-open");
+  const favCount = document.getElementById("fav-count");
+  const favOverlay = document.getElementById("favorites");
+  const favList = document.getElementById("favorites-list");
+  const favEmpty = document.getElementById("favorites-empty");
+
+  const FAV_SOURCE_NAME = { youth: "온통청년", kstartup: "K-Startup", myhome: "마이홈", alio: "잡알리오", cleaneye: "지방공공기관" };
+
+  // 카드의 정책에서 저장할 값(스냅샷)을 만든다. 목록 창은 이 값만으로 그린다
+  function favSnapshot(policy) {
+    return {
+      id: policy.id,
+      title: policy.title,
+      category: categoryLabel(policy),
+      source: policy.source || "youth",
+      start: isIsoDate(policy.applyStartDate) ? policy.applyStartDate : null,
+      end: isIsoDate(policy.applyEndDate) ? policy.applyEndDate : null,
+      periodCheck: policy.periodNeedsCheck === true
+    };
+  }
+
+  function paintFavButton(button, saved) {
+    button.textContent = saved ? "★ 즐겨찾기됨" : "☆ 즐겨찾기";
+    button.setAttribute("aria-pressed", saved ? "true" : "false");
+  }
+
+  // 저장공간을 쓸 수 없는 브라우저면 null (버튼을 만들지 않는다)
+  function createFavButton(policy) {
+    if (!favStore) return null;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "copy-link fav-toggle";
+    button.dataset.favId = String(policy.id);
+    paintFavButton(button, favStore.has(policy.id));
+    button.addEventListener("click", function () {
+      const result = favStore.toggle(favSnapshot(policy));
+      if (result === null) {
+        button.textContent = "저장 실패 (최대 " + favStore.MAX + "개)";
+        setTimeout(function () { paintFavButton(button, favStore.has(policy.id)); }, 2500);
+      }
+      // 성공하면 onChange → refreshFavorites 가 이 버튼까지 다시 칠한다
+    });
+    return button;
+  }
+
+  // 마감이 가까운 순 → 마감일 없는 것(최근 저장 순) → 이미 마감된 것
+  function sortFavorites(items, today) {
+    function group(item) {
+      if (!item.end) return 1;
+      return daysBetween(today, item.end) < 0 ? 2 : 0;
+    }
+    return items.slice().sort(function (a, b) {
+      const ga = group(a), gb = group(b);
+      if (ga !== gb) return ga - gb;
+      if (ga === 1) return b.savedAt - a.savedAt;
+      return a.end < b.end ? -1 : a.end > b.end ? 1 : 0;
+    });
+  }
+
+  function createFavItem(item, today) {
+    const li = document.createElement("li");
+    li.className = "fav-item";
+
+    const title = document.createElement("a");
+    title.className = "fav-title";
+    title.href = "/p/" + encodeURIComponent(item.id);
+    title.target = "_blank";
+    title.rel = "noopener";
+    title.textContent = item.title;
+    li.appendChild(title);
+
+    const meta = document.createElement("div");
+    meta.className = "fav-meta";
+    meta.textContent = [item.category, FAV_SOURCE_NAME[item.source] || item.source].filter(Boolean).join(" · ");
+    li.appendChild(meta);
+
+    const badges = document.createElement("div");
+    badges.className = "badge-row";
+    badges.appendChild(createBadge(deadlineBadge(
+      { applyStartDate: item.start, applyEndDate: item.end, periodNeedsCheck: item.periodCheck }, today)));
+    li.appendChild(badges);
+
+    const actions = document.createElement("div");
+    actions.className = "fav-actions";
+    // 캘린더는 마감일이 있고 아직 지나지 않았을 때만 (서버도 같은 조건으로 404)
+    if (item.end && daysBetween(today, item.end) >= 0) {
+      const ics = document.createElement("a");
+      ics.href = favStore.calendarUrl(item.id);
+      ics.rel = "nofollow";
+      ics.textContent = "캘린더 파일 (.ics)";
+      actions.appendChild(ics);
+
+      const google = document.createElement("a");
+      google.href = favStore.googleCalendarUrl(item);
+      google.target = "_blank";
+      google.rel = "noopener noreferrer nofollow";
+      google.textContent = "Google 캘린더";
+      actions.appendChild(google);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "fav-remove";
+    remove.textContent = "삭제";
+    remove.addEventListener("click", function () { favStore.remove(item.id); });
+    actions.appendChild(remove);
+    li.appendChild(actions);
+    return li;
+  }
+
+  function renderFavoriteList(items) {
+    const today = todayKst();
+    favList.replaceChildren();
+    for (const item of sortFavorites(items, today)) {
+      favList.appendChild(createFavItem(item, today));
+    }
+    favEmpty.hidden = items.length > 0;
+  }
+
+  // 목록이 바뀌면(이 탭 · 다른 탭) 상단 개수 · 카드의 별 · 열려 있는 목록 창을 맞춘다
+  function refreshFavorites(items) {
+    favCount.textContent = String(items.length);
+    favOpenButton.classList.toggle("has-items", items.length > 0);
+    const ids = new Set(items.map(function (item) { return item.id; }));
+    document.querySelectorAll("button.fav-toggle").forEach(function (button) {
+      paintFavButton(button, ids.has(Number(button.dataset.favId)));
+    });
+    if (!favOverlay.hidden) renderFavoriteList(items);
+  }
+
+  function openFavorites() {
+    renderFavoriteList(favStore.list());
+    favOverlay.hidden = false;
+    document.body.style.overflow = "hidden";
+    document.getElementById("favorites-close").focus();
+  }
+
+  function closeFavorites() {
+    favOverlay.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  if (favStore) {
+    favOpenButton.hidden = false;
+    favOpenButton.addEventListener("click", openFavorites);
+    document.getElementById("favorites-close").addEventListener("click", closeFavorites);
+    favOverlay.addEventListener("click", function (event) {
+      if (event.target === favOverlay) closeFavorites();   // 창 바깥 어두운 곳을 누르면 닫기
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !favOverlay.hidden) closeFavorites();
+    });
+    favStore.onChange(refreshFavorites);
+    refreshFavorites(favStore.list());
   }
 
   // 탭 · 칩을 누른 횟수 (12/19 사용 지표). 응답을 기다리지 않고, 실패해도 화면에는 영향이 없다
@@ -978,7 +1172,7 @@
     }
 
     // 상세 페이지 · 링크 복사 (12/22, D-030)
-    li.appendChild(createShareRow(policy.id));
+    li.appendChild(createShareRow(policy));
 
     // 지원 내용 (접기) — 목록 응답에는 없다. 처음 펼칠 때 상세 조회로 받아 온다 (D-027)
     const details = document.createElement("details");

@@ -12,7 +12,10 @@ import kr.hojun.policymatch.usage.UsageCounter;
 import kr.hojun.policymatch.usage.UsageMetric;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +39,8 @@ import org.springframework.web.bind.annotation.PathVariable;
  *
  * 사용 지표(12/19): 페이지를 연 횟수를 정책별 하루 합계(page)로 센다. 미리보기 봇(kakaotalk-scrap 등)은 excluded 로 따로 세진다
  * → excluded/page 가 늘면 누군가 링크를 공유했다는 신호로 읽을 수 있다.
+ *
+ * 마감일 캘린더 파일 /p/{id}/deadline.ics (12/23, D-035) — 같은 컨트롤러 · 같은 요청 제한 · 같은 조회를 쓴다.
  */
 @Controller
 public class PolicyPageController {
@@ -47,6 +52,8 @@ public class PolicyPageController {
     static final String OG_IMAGE = BASE_URL + "/og/default.png";
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final MediaType TEXT_PLAIN_UTF8 = MediaType.parseMediaType("text/plain;charset=UTF-8");
+    private static final MediaType TEXT_CALENDAR_UTF8 = MediaType.parseMediaType("text/calendar;charset=UTF-8");
 
     private final PolicyPageRepository repository;
     private final CategoryCatalog catalog;
@@ -90,6 +97,39 @@ public class PolicyPageController {
         model.addAttribute("ogImage", OG_IMAGE);
         usage.record(UsageMetric.PAGE, Long.toString(id), request.getHeader(HttpHeaders.USER_AGENT));
         return "policy";
+    }
+
+    /**
+     * 마감일 하나짜리 캘린더 파일 (12/23, D-035). 화면은 마감일이 있고 지나지 않은 정책에만 이 링크를 보인다.
+     *  - 마감일이 없음(상시) · 이미 지남 · 없는 정책 · 비활성 → 404 글. 넣어 봐야 쓸모없는 일정을 만들지 않는다.
+     *  - text/calendar 로 보내면 아이폰 · 맥은 "캘린더에 추가"를 띄우고, 다른 기기는 파일로 받는다.
+     *  - 검색엔진이 파일을 색인하지 않게 X-Robots-Tag 를 단다.
+     *  - 받은 횟수를 정책별 하루 합계(ics)로 센다. 즐겨찾기와 달리 서버를 거치는 동작이라 셀 수 있다.
+     */
+    @GetMapping("/p/{id:\\d+}/deadline.ics")
+    public ResponseEntity<String> deadlineCalendar(@PathVariable long id, HttpServletRequest request) {
+        if (!limiter.tryAcquire(request.getRemoteAddr())) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, "60")
+                    .contentType(TEXT_PLAIN_UTF8)
+                    .body("잠시 후 다시 시도해 주세요. 정책 상세는 1분에 " + PolicyDetailRateLimiter.MAX_PER_WINDOW + "번까지 볼 수 있습니다.");
+        }
+        LocalDate today = LocalDate.now(clock);
+        Optional<PolicyPageRow> row = repository.find(id);
+        if (row.isEmpty() || row.get().applyEndDate() == null || row.get().applyEndDate().isBefore(today)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .contentType(TEXT_PLAIN_UTF8)
+                    .body("캘린더에 넣을 마감일이 없는 정책입니다(상시 · 이미 마감 · 없는 정책).");
+        }
+        String title = PolicyPageView.display(row.get().title());
+        String ics = DeadlineCalendar.of(id, title, row.get().applyEndDate(), BASE_URL + "/p/" + id, clock.instant());
+        usage.record(UsageMetric.CALENDAR, Long.toString(id), request.getHeader(HttpHeaders.USER_AGENT));
+        return ResponseEntity.ok()
+                .contentType(TEXT_CALENDAR_UTF8)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(DeadlineCalendar.fileName(id)).build().toString())
+                .header("X-Robots-Tag", "noindex")
+                .body(ics);
     }
 
     private static String notice(Model model, String heading, String message) {

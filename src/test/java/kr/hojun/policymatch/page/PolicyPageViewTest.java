@@ -114,6 +114,34 @@ class PolicyPageViewTest {
         assertFalse(view.hasRefLink());   // javascript: 주소
     }
 
+    @Test
+    void 캘린더는_마감일이_있고_지나지_않았을_때만_마감일_당일은_된다() {
+        PolicyPageView future = PolicyPageView.of(row("alio", "채용, 공고", TODAY.plusDays(9), null, List.of()), catalog, TODAY, BASE);
+        assertTrue(future.calendarAvailable());
+        assertEquals(TODAY.plusDays(9), future.applyEndDate());
+        assertEquals("alio", future.sourceCode());
+        assertTrue(future.googleCalendarUrl().startsWith("https://calendar.google.com/calendar/render?action=TEMPLATE&text="));
+        assertTrue(future.googleCalendarUrl().contains("&dates=20261231/20270101&"));
+        // 쉼표 · 공백 · 한글은 주소에 맞게 인코딩된다
+        assertTrue(future.googleCalendarUrl().contains("%EC%B1%84%EC%9A%A9%2C+"));
+
+        assertTrue(PolicyPageView.of(row("alio", "t", TODAY, null, List.of()), catalog, TODAY, BASE).calendarAvailable());
+
+        PolicyPageView always = PolicyPageView.of(row("alio", "t", null, null, List.of()), catalog, TODAY, BASE);
+        assertFalse(always.calendarAvailable());
+        assertNull(always.googleCalendarUrl());
+
+        PolicyPageView past = PolicyPageView.of(row("alio", "t", TODAY.minusDays(1), null, List.of()), catalog, TODAY, BASE);
+        assertFalse(past.calendarAvailable());
+        assertNull(past.googleCalendarUrl());
+    }
+
+    @Test
+    void 제목의_앞뒤_공백과_탭은_지운다() {
+        assertEquals("청년카페", PolicyPageView.of(row("youth", "청년카페\t ", null, null, List.of()),
+                catalog, TODAY, BASE).title());
+    }
+
     // ---- 시험용 행 ----
 
     static PolicyPageRow row(String source, String title, LocalDate end, String support, List<String> chips) {

@@ -74,6 +74,16 @@
   }
   .share-status { font-size: 13px; color: #1b7a2e; word-break: break-all; }
   .share-note { font-size: 12px; color: #888; margin: 6px 0 0; }
+  /* 즐겨찾기 · 캘린더 (12/23, D-035) */
+  .share button.fav[aria-pressed="true"] { background: #fff8e1; color: #8a6400; border-color: #e0b100; }
+  .calendar { margin-top: 14px; padding: 12px 14px; background: #f7f9fc; border: 1px solid #e3e9f3; border-radius: 8px; }
+  .calendar-title { font-size: 14px; font-weight: 700; margin: 0 0 8px; }
+  .calendar-links { display: flex; flex-wrap: wrap; gap: 10px; }
+  .calendar-links a {
+    display: inline-block; padding: 7px 14px; font-size: 14px; border-radius: 16px; text-decoration: none;
+    border: 1px solid #1a5fb4; background: #fff;
+  }
+  .calendar-note { font-size: 12px; color: #888; margin: 8px 0 0; }
 
   section { margin-top: 22px; }
   h2 { font-size: 16px; margin: 0 0 6px; }
@@ -120,12 +130,27 @@
        target="_blank" rel="noopener noreferrer nofollow">참고 링크</a>
   </div>
 
-  <div class="share">
+  <!-- 즐겨찾기(12/23, D-035)에 저장할 값. 저장은 이 브라우저의 localStorage 에만 한다 -->
+  <div class="share" id="share-box"
+       th:data-fav-id="${page.id}" th:data-fav-title="${page.title}" th:data-fav-category="${page.categoryText}"
+       th:data-fav-source="${page.sourceCode}" th:data-fav-start="${page.applyStartDate}"
+       th:data-fav-end="${page.applyEndDate}" th:data-fav-period-check="${page.periodNeedsCheck}">
+    <button type="button" id="fav-toggle" class="fav" aria-pressed="false" hidden>☆ 즐겨찾기</button>
     <button type="button" id="copy-link">링크 복사</button>
     <button type="button" id="native-share" hidden>공유하기</button>
     <span id="share-status" class="share-status" role="status" aria-live="polite"></span>
   </div>
   <p class="share-note">이 링크에는 정책 번호만 담깁니다. 입력하신 나이 · 연소득 같은 검색 조건은 담기지 않습니다.</p>
+
+  <!-- 마감일 캘린더 추가 (12/23, D-035). 마감일이 있고 아직 지나지 않은 정책만 -->
+  <div class="calendar" th:if="${page.calendarAvailable}">
+    <p class="calendar-title" th:text="|캘린더에 마감일 추가 (${page.applyEndDate})|">캘린더에 마감일 추가</p>
+    <div class="calendar-links">
+      <a th:href="@{/p/{id}/deadline.ics(id=${page.id})}" rel="nofollow">캘린더 파일 (.ics)</a>
+      <a th:href="${page.googleCalendarUrl}" target="_blank" rel="noopener noreferrer nofollow">Google 캘린더</a>
+    </div>
+    <p class="calendar-note">.ics는 아이폰 · 맥 · 아웃룩 캘린더에 바로 들어가고, 3일 전과 당일 오전 9시에 알림이 옵니다. 안드로이드는 'Google 캘린더'를 누르세요(알림은 그 앱 설정을 따릅니다).</p>
+  </div>
 
   <section th:if="${page.supportContent != null}">
     <h2>지원 내용</h2>
@@ -172,6 +197,44 @@
   <p><a href="/privacy.html"><strong>개인정보 처리방침</strong></a> · 문의 <a href="mailto:lhj020701@gmail.com">lhj020701@gmail.com</a></p>
 </footer>
 
+<script src="/js/favorites.js?v=1223"></script>
+<script>
+  // 즐겨찾기 (12/23, D-035). 저장 · 읽기는 favorites.js(화면과 같은 파일). 이 브라우저에만 저장된다
+  (function () {
+    const store = window.ChajagaFavorites;
+    const box = document.getElementById("share-box");
+    const button = document.getElementById("fav-toggle");
+    if (!store || !store.available()) return;   // 저장공간을 쓸 수 없는 브라우저(일부 사생활 보호 모드)는 버튼을 숨긴 채로 둔다
+
+    const data = box.dataset;
+    const snapshot = {
+      id: Number(data.favId),
+      title: data.favTitle,
+      category: data.favCategory || null,
+      source: data.favSource || null,
+      start: data.favStart || null,
+      end: data.favEnd || null,
+      periodCheck: data.favPeriodCheck === "true"
+    };
+
+    function render() {
+      const saved = store.has(snapshot.id);
+      button.textContent = saved ? "★ 즐겨찾기됨" : "☆ 즐겨찾기";
+      button.setAttribute("aria-pressed", saved ? "true" : "false");
+    }
+
+    button.hidden = false;
+    button.addEventListener("click", function () {
+      const result = store.toggle(snapshot);
+      if (result === null) {
+        document.getElementById("share-status").textContent = "저장하지 못했습니다(즐겨찾기는 " + store.MAX + "개까지).";
+      }
+      render();
+    });
+    store.onChange(render);   // 다른 탭에서 바꿔도 맞춘다
+    render();
+  })();
+</script>
 <script>
   // 공유 (12/22). 주소는 이 페이지 주소(정책 번호만) — 검색 조건이 담기지 않는다
   (function () {

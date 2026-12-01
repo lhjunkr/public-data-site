@@ -16,6 +16,8 @@ public enum UsageMetric {
     REF("ref"),
     /** 정책 상세 페이지를 엶 (/p/{id}, 12/22). 세부 = 정책 id. 미리보기 봇이 연 것은 excluded/page 로 세진다 */
     PAGE("page"),
+    /** 마감일 캘린더 파일을 받음 (/p/{id}/deadline.ics, 12/23). 세부 = 정책 id. 즐겨찾기는 서버를 거치지 않아 세지 않는다(D-035) */
+    CALENDAR("ics"),
     /** 사람이 아닌 요청이라 뺀 횟수. 세부 = 원래 지표 이름 */
     EXCLUDED("excluded");
 
