@@ -242,6 +242,19 @@
   .meta { font-size: 13px; color: #444; margin-top: 10px; }
   .links { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 14px; }
   .links a { color: #1a5fb4; font-size: 14px; }
+  /* 상세 페이지 · 링크 복사 (12/22, D-030). 전역 button 스타일(파란 꽉 찬 버튼)을 덮어쓴다 */
+  .share-row { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .share-row a { color: #1a5fb4; font-size: 14px; }
+  button.copy-link {
+    width: auto;
+    padding: 4px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    background: #fff;
+    color: #1a5fb4;
+    border: 1px solid #c9d8ee;
+    border-radius: 14px;
+  }
 
   /* D-023: 신청처 확인 안내 · 출처 · 기준 시각 */
   .notice {
@@ -432,6 +445,66 @@
     a.target = "_blank";
     a.rel = "noopener noreferrer nofollow";
     return a;
+  }
+
+  // ---- 상세 페이지 · 공유 (12/22, D-030) ----------------------------------------
+  // 공유 주소는 /p/{id} 다. 정책 번호만 담기고 검색 조건(나이 · 소득)은 담기지 않는다.
+  // 서버가 OG 태그를 채운 HTML 을 주므로 카카오톡에 붙이면 정책 이름 · 마감 · 출처가 미리보기로 나온다.
+  // (검색 조건 주소 #age=… 는 # 뒤가 서버로 가지 않아 정책별 미리보기를 만들 수 없다, D-034)
+  function policyPageUrl(policyId) {
+    return location.origin + "/p/" + encodeURIComponent(policyId);
+  }
+
+  // 클립보드 API 가 없거나(오래된 브라우저 · http) 거절되면 숨긴 입력 칸을 골라 복사한다. 결과는 true/false
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  function fallbackCopy(text) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(area);
+    return ok;
+  }
+
+  // 카드 아래 줄: "상세 페이지"(새 탭 — 목록 · 스크롤 위치를 잃지 않게) · "링크 복사"
+  function createShareRow(policyId) {
+    const row = document.createElement("div");
+    row.className = "share-row";
+
+    const page = document.createElement("a");
+    page.href = "/p/" + encodeURIComponent(policyId);
+    page.target = "_blank";
+    page.rel = "noopener";
+    page.textContent = "상세 페이지";
+    row.appendChild(page);
+
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "copy-link";
+    copy.textContent = "링크 복사";
+    let timer = null;
+    copy.addEventListener("click", function () {
+      copyText(policyPageUrl(policyId)).then(function (ok) {
+        copy.textContent = ok ? "복사됨 ✓" : "복사 실패 — 상세 페이지에서 주소를 복사하세요";
+        clearTimeout(timer);
+        timer = setTimeout(function () { copy.textContent = "링크 복사"; }, 2500);
+      });
+    });
+    row.appendChild(copy);
+    return row;
   }
 
   // 탭 · 칩을 누른 횟수 (12/19 사용 지표). 응답을 기다리지 않고, 실패해도 화면에는 영향이 없다
@@ -903,6 +976,9 @@
       if (refLink) links.appendChild(refLink);
       li.appendChild(links);
     }
+
+    // 상세 페이지 · 링크 복사 (12/22, D-030)
+    li.appendChild(createShareRow(policy.id));
 
     // 지원 내용 (접기) — 목록 응답에는 없다. 처음 펼칠 때 상세 조회로 받아 온다 (D-027)
     const details = document.createElement("details");
