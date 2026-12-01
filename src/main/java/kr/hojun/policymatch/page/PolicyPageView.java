@@ -1,6 +1,9 @@
 package kr.hojun.policymatch.page;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,6 +35,11 @@ import org.springframework.web.util.HtmlUtils;
  * @param hasRefLink      "참고 링크"(/go/{id}?to=ref)를 보일지
  * @param ageText         나이 조건. 원본에 나이 칸이 없는 출처는 null(모름 — 보이지 않음)
  * @param incomeText      소득 조건. 소득 구분 코드가 없는 정책(공고형 출처 등)은 null
+ * @param sourceCode      출처 코드(youth 등). 즐겨찾기에 저장할 때 쓴다 (12/23)
+ * @param applyStartDate  접수 시작일. 즐겨찾기에 저장해 목록 창이 배지를 다시 계산한다 (12/23)
+ * @param applyEndDate    마감일. 위와 같음
+ * @param calendarAvailable 캘린더 추가를 보일지: 마감일이 있고 아직 지나지 않음 (12/23, D-035)
+ * @param googleCalendarUrl 구글 캘린더 "일정 만들기" 주소. 캘린더 추가를 못 하면 null
  */
 public record PolicyPageView(
         long id,
@@ -58,7 +66,13 @@ public record PolicyPageView(
         String ageText,
         String incomeText,
         String extraQualification,
-        String applyMethod) {
+        String applyMethod,
+        String sourceCode,
+        LocalDate applyStartDate,
+        LocalDate applyEndDate,
+        boolean periodNeedsCheck,
+        boolean calendarAvailable,
+        String googleCalendarUrl) {
 
     /** 원본에 나이 칸이 있는 출처 — 여기서만 나이 조건 · "나이 무관"을 말할 수 있다 (D-033 과 같은 기준) */
     static final Set<String> AGE_SOURCES = Set.of(Source.YOUTH.code(), Source.KSTARTUP.code());
@@ -103,11 +117,14 @@ public record PolicyPageView(
         if (description != null && description.equals(supportContent)) {
             description = null;   // 같은 글을 두 번 보이지 않는다
         }
+        String title = display(row.title());
+        String url = baseUrl + "/p/" + row.id();
+        boolean calendar = row.applyEndDate() != null && !row.applyEndDate().isBefore(today);
 
         return new PolicyPageView(
                 row.id(),
-                row.title(),
-                baseUrl + "/p/" + row.id(),
+                title != null ? title : "정책",
+                url,
                 summary(category, deadline, source),
                 SearchIndexRule.indexable(row.source(), row.applyEndDate(), today),
                 category,
@@ -129,7 +146,30 @@ public record PolicyPageView(
                 ageText(row),
                 incomeText(row),
                 display(row.extraQualification()),
-                display(row.applyMethod()));
+                display(row.applyMethod()),
+                row.source(),
+                row.applyStartDate(),
+                row.applyEndDate(),
+                periodNeedsCheck,
+                calendar,
+                calendar ? googleCalendarUrl(title != null ? title : "정책", row.applyEndDate(), url) : null);
+    }
+
+    /**
+     * 구글 캘린더 "일정 만들기" 주소 (12/23, D-035). 안드로이드의 구글 캘린더 앱은 .ics 파일을 바로 받지 못하는 경우가 많아 함께 둔다.
+     * 하루 종일 일정은 dates=시작일/다음 날(끝은 포함하지 않음). 누르면 사용자의 구글 계정 화면에서 저장 여부를 직접 고른다.
+     */
+    static String googleCalendarUrl(String title, LocalDate deadline, String pageUrl) {
+        String dates = deadline.format(DateTimeFormatter.BASIC_ISO_DATE) + "/"
+                + deadline.plusDays(1).format(DateTimeFormatter.BASIC_ISO_DATE);
+        return "https://calendar.google.com/calendar/render?action=TEMPLATE"
+                + "&text=" + encode("[마감] " + title)
+                + "&dates=" + dates
+                + "&details=" + encode("찾아가에서 추가한 신청 마감일입니다. 마감 시각과 최종 자격은 신청처에서 확인하세요.\n" + pageUrl);
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     // ---- 마감 ----------------------------------------------------------------

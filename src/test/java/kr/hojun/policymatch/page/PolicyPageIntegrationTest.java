@@ -134,6 +134,73 @@ class PolicyPageIntegrationTest {
         page(id, BROWSER, "203.0.113.108", status().isOk());
     }
 
+    // ---- 마감일 캘린더 파일 (12/23, D-035) ----
+
+    @Test
+    void 마감일이_있는_정책은_캘린더_파일을_text_calendar로_내려준다() throws Exception {
+        long id = insert("alio", "T-ICS-ALIO", "기간제 채용, 공고", LocalDate.of(2099, 12, 31), true, null);
+
+        MvcResult result = mvc.perform(get("/p/{id}/deadline.ics", id)
+                        .header("User-Agent", BROWSER)
+                        .with(r -> { r.setRemoteAddr("203.0.113.121"); return r; }))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String type = result.getResponse().getContentType();
+        assertTrue(type != null && type.startsWith("text/calendar"), type);
+        assertEquals("attachment; filename=\"chajaga-deadline-" + id + ".ics\"",
+                result.getResponse().getHeader("Content-Disposition"));
+        assertEquals("noindex", result.getResponse().getHeader("X-Robots-Tag"));
+
+        String ics = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(ics.contains("\r\nDTSTART;VALUE=DATE:20991231\r\n"));
+        assertTrue(ics.contains("\r\nSUMMARY:[마감] 기간제 채용\\, 공고\r\n"));
+        assertTrue(ics.contains("\r\nURL:https://chajaga.com/p/" + id + "\r\n"));
+    }
+
+    @Test
+    void 상시_마감_지남_없는_정책은_캘린더_파일이_404() throws Exception {
+        long always = insert("youth", "T-ICS-ALWAYS", "상시 정책", null, true, null);
+        long closed = insert("alio", "T-ICS-CLOSED", "지난 공고", LocalDate.of(2020, 1, 1), true, null);
+
+        for (long id : new long[] {always, closed, 987_654_321L}) {
+            mvc.perform(get("/p/{id}/deadline.ics", id).with(r -> { r.setRemoteAddr("203.0.113.122"); return r; }))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void 캘린더_파일을_받은_횟수를_정책별로_센다() throws Exception {
+        counter.flush();
+        jdbc.update("DELETE FROM usage_daily");
+        long id = insert("kstartup", "T-ICS-KS", "창업 공고", LocalDate.of(2099, 6, 30), true, null);
+
+        mvc.perform(get("/p/{id}/deadline.ics", id).header("User-Agent", BROWSER)
+                        .with(r -> { r.setRemoteAddr("203.0.113.123"); return r; }))
+                .andExpect(status().isOk());
+
+        counter.flush();
+        assertEquals(1L, cnt("ics", Long.toString(id)));
+    }
+
+    @Test
+    void 상세_페이지는_마감일이_있을_때만_캘린더_링크를_보이고_즐겨찾기_값을_담는다() throws Exception {
+        long withEnd = insert("alio", "T-ICS-PAGE1", "채용 공고", LocalDate.of(2099, 12, 31), true, null);
+        long always = insert("myhome", "T-ICS-PAGE2", "상시 공고", null, true, null);
+
+        String html = page(withEnd, BROWSER, "203.0.113.124", status().isOk());
+        assertTrue(html.contains("href=\"/p/" + withEnd + "/deadline.ics\""));
+        assertTrue(html.contains("https://calendar.google.com/calendar/render?action=TEMPLATE"));
+        assertTrue(html.contains("data-fav-id=\"" + withEnd + "\""));
+        assertTrue(html.contains("data-fav-end=\"2099-12-31\""));
+        assertTrue(html.contains("data-fav-source=\"alio\""));
+        assertTrue(html.contains("<script src=\"/js/favorites.js"));
+
+        String noCalendar = page(always, BROWSER, "203.0.113.124", status().isOk());
+        assertFalse(noCalendar.contains("deadline.ics"));
+        assertFalse(noCalendar.contains("data-fav-end="));
+    }
+
     // ---- 도우미 ----
 
     private long insert(String source, String no, String title, LocalDate end, boolean active, String support) {
