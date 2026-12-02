@@ -270,6 +270,12 @@
   .fav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; font-size: 13px; }
   .fav-actions a { color: #1a5fb4; }
   button.fav-remove { width: auto; padding: 0; font-size: 13px; background: none; color: #c0192b; border: 0; text-decoration: underline; }
+  /* 카카오 로그인 (12/24, D-031). 버튼이 늘어 휴대폰 폭에서는 줄을 바꾼다 */
+  .top { flex-wrap: wrap; }
+  .top-actions { flex-wrap: wrap; justify-content: flex-end; }
+  button.feedback-open.login-kakao { background: #fee500; color: rgba(0, 0, 0, 0.85); border-color: #fee500; }
+  button.feedback-open.logout { color: #555; border-color: #bbb; }
+  .login-msg { font-size: 13px; color: #555; background: #fff8e1; border: 1px solid #f0d98a; border-radius: 8px; padding: 8px 12px; margin: 8px 0 0; }
 
   /* D-023: 신청처 확인 안내 · 출처 · 기준 시각 */
   .notice {
@@ -316,8 +322,11 @@
   <div class="top-actions">
     <button type="button" id="fav-open" class="feedback-open fav-open" hidden>★ 즐겨찾기 <span id="fav-count">0</span></button>
     <button type="button" id="feedback-open" class="feedback-open">의견 보내기</button>
+    <button type="button" id="login-open" class="feedback-open login-kakao" hidden>카카오 로그인</button>
+    <button type="button" id="logout" class="feedback-open logout" hidden>로그아웃</button>
   </div>
 </header>
+<p id="login-msg" class="login-msg" role="status" hidden></p>
 <p class="subtitle">나이·시도·취업 상태·소득으로 해당될 수 있는 정책을 찾아 드립니다.</p>
 
 <form id="search-form">
@@ -1539,10 +1548,89 @@
     }
   });
 
+  // ---- 카카오 로그인 (12/24, D-031) ---------------------------------------------------
+  // GET /api/v1/me → {loginAvailable, loggedIn, csrfHeader, csrfToken}
+  //  - 비로그인에게는 서버가 세션 · 쿠키를 만들지 않는다. 로그인 버튼을 누를 때 처음으로 쿠키가 생긴다.
+  //  - 서버는 로그인이 끝나면 항상 "/" 로 보낸다(돌아갈 곳을 요청에서 받지 않음 = 열린 리다이렉트 없음).
+  //    그래서 로그인하러 가기 전의 검색 조건(# 뒤, D-034)을 이 탭의 sessionStorage 에 적어 두었다가 돌아오면 되살린다.
+  //  - CSRF 토큰은 로그인했을 때만 받는다. 로그아웃 · 즐겨찾기 저장(12/25)처럼 쿠키로 사람을 알아보는 요청에 헤더로 싣는다.
+
+  const loginButton = document.getElementById("login-open");
+  const logoutButton = document.getElementById("logout");
+  const loginMsg = document.getElementById("login-msg");
+  const RETURN_KEY = "chajaga.loginReturnHash";
+  let csrf = null;   // 로그인했을 때만 {header, token}
+
+  function showLoginMessage(text) {
+    loginMsg.textContent = text;
+    loginMsg.hidden = text === "";
+  }
+
+  // 로그인에서 돌아온 경우: 적어 둔 검색 조건을 주소에 되돌리고 ?login=… 은 지운다.
+  // 아래 "초기화"의 restoreFromUrl 보다 먼저 돌아야 그 조건으로 다시 검색된다.
+  (function returnFromLogin() {
+    const result = new URLSearchParams(location.search).get("login");
+    let savedHash = null;
+    try {
+      savedHash = sessionStorage.getItem(RETURN_KEY);
+      sessionStorage.removeItem(RETURN_KEY);
+    } catch (e) { /* 저장공간을 쓸 수 없는 브라우저: 조건 없이 첫 화면 */ }
+    if (location.pathname !== "/" || (result === null && savedHash === null)) return;
+    const hash = savedHash && savedHash.charAt(0) === "#" ? savedHash : location.hash;
+    history.replaceState(null, "", "/" + hash);
+    if (result === "error") {
+      showLoginMessage("카카오 로그인이 취소되었거나 실패했습니다. 다시 시도해 주세요.");
+    }
+  })();
+
+  async function loadLoginState() {
+    let me;
+    try {
+      const response = await fetch("/api/v1/me", { cache: "no-store" });
+      if (!response.ok) throw new Error("status " + response.status);
+      me = await response.json();
+      if (!me || typeof me !== "object") throw new Error("빈 응답");
+    } catch (e) {
+      // 상태를 모르면 두 버튼을 모두 숨긴다. 검색 · 즐겨찾기(브라우저 저장)는 그대로 쓸 수 있다
+      csrf = null;
+      loginButton.hidden = true;
+      logoutButton.hidden = true;
+      return;
+    }
+    csrf = me.loggedIn ? { header: me.csrfHeader, token: me.csrfToken } : null;
+    loginButton.hidden = !me.loginAvailable || me.loggedIn;
+    logoutButton.hidden = !me.loggedIn;
+  }
+
+  loginButton.addEventListener("click", function () {
+    try {
+      sessionStorage.setItem(RETURN_KEY, location.hash);
+    } catch (e) { /* 조건 되살리기만 못 할 뿐 로그인은 된다 */ }
+    location.assign("/oauth2/authorization/kakao");
+  });
+
+  logoutButton.addEventListener("click", async function () {
+    logoutButton.disabled = true;
+    try {
+      const headers = {};
+      if (csrf) headers[csrf.header] = csrf.token;
+      // 204 = 로그아웃. 403 = 토큰이 낡았다(서버 재시작 · 세션 만료면 이미 로그아웃된 상태).
+      // 어느 쪽이든 상태를 다시 읽어 버튼을 맞춘다. 다시 읽으면 새 토큰을 받으므로 한 번 더 누르면 된다.
+      await fetch("/logout", { method: "POST", headers: headers });
+      await loadLoginState();
+      showLoginMessage(logoutButton.hidden ? "로그아웃했습니다." : "로그아웃하지 못했습니다. 한 번 더 눌러 주세요.");
+    } catch (e) {
+      showLoginMessage("서버에 연결할 수 없습니다.");
+    } finally {
+      logoutButton.disabled = false;
+    }
+  });
+
   // 초기화
   // 시도 · 취업 상태 · 분류 목록이 와야 주소의 값을 확인할 수 있다 → 셋을 기다린 뒤 주소에서 복원 (12/21)
   Promise.all([loadSido(), loadJobStatuses(), loadCategories()]).then(restoreFromUrl);
   loadDataStatus();
+  loadLoginState();
   window.addEventListener("popstate", function () { restoreFromUrl(); });
 })();
 </script>
