@@ -206,8 +206,9 @@ public record PolicyPageView(
     /**
      * "주거 · 전월세 · 주택, 금융·복지 · 건강" 꼴 (화면 index.html 의 categoryLabel 과 같은 모양).
      * 칩은 묶음표(application.yml) 순서로 적는다. 열린 칩이 없으면 원본 대분류 > 중분류.
+     * 서버에 저장된 즐겨찾기 목록(member.FavoriteStore, 12/25)도 같은 이름을 쓰려고 공개한다.
      */
-    static String categoryText(PolicyPageRow row, CategoryCatalog catalog) {
+    public static String categoryText(PolicyPageRow row, CategoryCatalog catalog) {
         Map<String, List<String>> byTab = new LinkedHashMap<>();
         for (CategoryProperties.Tab tab : catalog.openTabs()) {
             for (CategoryProperties.Chip chip : tab.chips()) {

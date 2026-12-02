@@ -2,6 +2,8 @@ package kr.hojun.policymatch.auth;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import kr.hojun.policymatch.member.MemberStore;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
@@ -42,13 +44,17 @@ public class SecurityConfig {
     };
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, KakaoLogin kakao, LoginRateLimiter loginLimiter)
-            throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, KakaoLogin kakao, LoginRateLimiter loginLimiter,
+                                            MemberStore members) throws Exception {
         http
-                .csrf(csrf -> csrf.ignoringRequestMatchers(CSRF_EXEMPT))
+                // 토큰은 세션이 이미 있을 때만 저장한다(12/25): 비로그인 POST 가 403 을 받으면서 세션까지 만들지 않게
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(new SessionOnlyCsrfTokenRepository())
+                        .ignoringRequestMatchers(CSRF_EXEMPT))
                 .authorizeHttpRequests(auth -> auth
-                        // "/api/v1/me/**" 는 "/api/v1/me" 자신도 포함하므로 로그인 상태 조회를 먼저 연다
-                        .requestMatchers("/api/v1/me").permitAll()
+                        // "/api/v1/me/**" 는 "/api/v1/me" 자신도 포함하므로 로그인 상태 조회(GET)를 먼저 연다.
+                        // 같은 주소의 DELETE(회원 탈퇴, 12/25)는 아래 줄에 걸려 로그인이 필요하다
+                        .requestMatchers(HttpMethod.GET, "/api/v1/me").permitAll()
                         .requestMatchers("/api/v1/me/**").authenticated()
                         .anyRequest().permitAll())
                 // 로그인이 필요한데 안 했으면 302(로그인 화면) 대신 401. 화면은 fetch 결과로 "로그인이 필요합니다"를 띄운다
@@ -79,7 +85,7 @@ public class SecurityConfig {
                             .clientRegistrationRepository(new InMemoryClientRegistrationRepository(kakao.registration()))
                             .authorizedClientRepository(new DiscardingAuthorizedClientRepository())
                             .userInfoEndpoint(user -> user.userService(new KakaoOAuth2UserService()))
-                            .successHandler(new LoginSuccessHandler(kakao.sessionIdleSeconds()))
+                            .successHandler(new LoginSuccessHandler(kakao.sessionIdleSeconds(), members))
                             .failureHandler(failure));
         }
         return http.build();
