@@ -15,6 +15,9 @@ services:
       RATELIMIT_MATCH_PER_MINUTE: ${RATELIMIT_MATCH_PER_MINUTE:-20}
       # 디스코드 웹훅. .env 에 없으면 빈 값이 되어 알림이 꺼진다 (D-026)
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      # 카카오 로그인 (D-031, 12/24). .env 에 없으면 빈 값 → 로그인 버튼만 숨고 사이트는 정상이다
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
       TZ: Asia/Seoul
       # 로그 파일 (12/18, D-026). 아래 volumes 로 서버의 ~/policy/logs 에 쓴다 — 컨테이너를 다시 만들어도(배포 · 롤백) 남는다.
       # 하루 한 파일 · 30일 · 전체 300MB 까지는 application.properties 의 logging.logback.rollingpolicy.* 가 정한다
