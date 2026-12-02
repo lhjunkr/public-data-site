@@ -275,6 +275,7 @@
   .top-actions { flex-wrap: wrap; justify-content: flex-end; }
   button.feedback-open.login-kakao { background: #fee500; color: rgba(0, 0, 0, 0.85); border-color: #fee500; }
   button.feedback-open.logout { color: #555; border-color: #bbb; }
+  button.link-button { width: auto; padding: 0; font-size: 12px; background: none; color: #888; border: 0; text-decoration: underline; }
   .login-msg { font-size: 13px; color: #555; background: #fff8e1; border: 1px solid #f0d98a; border-radius: 8px; padding: 8px 12px; margin: 8px 0 0; }
 
   /* D-023: 신청처 확인 안내 · 출처 · 기준 시각 */
@@ -380,16 +381,17 @@
   <p id="updated"></p>
   <p>비영리 개인 프로젝트입니다. 정책 정보는 매일 새벽 원본에서 다시 받아 오며, 원본과 다를 수 있습니다.</p>
   <p><a href="/privacy.html"><strong>개인정보 처리방침</strong></a> · 문의 <a href="mailto:lhj020701@gmail.com">lhj020701@gmail.com</a></p>
+  <p><button type="button" id="withdraw" class="link-button" hidden>회원 탈퇴</button></p>
 </footer>
 
-<!-- 즐겨찾기 창 (12/23, D-035). 이 브라우저의 localStorage 에만 있는 목록을 보여 준다 -->
+<!-- 즐겨찾기 창 (12/23, D-035). 이 브라우저의 저장본을 보여 준다. 로그인하면 서버 목록의 사본이다(12/25, D-031) -->
 <div id="favorites" class="overlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="favorites-title">
     <div class="sheet-head">
       <h2 id="favorites-title">즐겨찾기</h2>
       <button type="button" id="favorites-close" class="icon" aria-label="닫기">✕</button>
     </div>
-    <p class="fav-note">이 브라우저에만 저장됩니다(서버로 보내지 않음). 마감일 · 제목은 저장할 때의 정보라 바뀌었을 수 있으니 상세 페이지에서 확인하세요. 브라우저의 사이트 데이터를 지우면 함께 지워집니다.</p>
+    <p id="fav-note" class="fav-note">이 브라우저에만 저장됩니다(서버로 보내지 않음). 마감일 · 제목은 저장할 때의 정보라 바뀌었을 수 있으니 상세 페이지에서 확인하세요. 브라우저의 사이트 데이터를 지우면 함께 지워집니다.</p>
     <p id="favorites-empty" class="fav-empty" hidden>아직 저장한 정책이 없습니다. 검색 결과 카드의 ☆ 즐겨찾기를 누르면 여기에 모입니다.</p>
     <ul id="favorites-list" class="fav-list"></ul>
   </div>
@@ -431,7 +433,7 @@
   </div>
 </div>
 
-<script src="/js/favorites.js?v=1223"></script>
+<script src="/js/favorites.js?v=1225"></script>
 <script>
 (function () {
   "use strict";
@@ -1558,8 +1560,20 @@
   const loginButton = document.getElementById("login-open");
   const logoutButton = document.getElementById("logout");
   const loginMsg = document.getElementById("login-msg");
+  const withdrawButton = document.getElementById("withdraw");
+  const favNote = document.getElementById("fav-note");
   const RETURN_KEY = "chajaga.loginReturnHash";
   let csrf = null;   // 로그인했을 때만 {header, token}
+  // 이 탭에서 로그인 버튼을 누르고 돌아온 직후인가 → 그때 한 번만 브라우저 즐겨찾기를 서버 목록과 합친다(12/25)
+  let cameFromLogin = false;
+
+  const FAV_NOTE_LOCAL = favNote.textContent;
+  const FAV_NOTE_SERVER = "로그인 중이라 서버에 저장되어 다른 기기에서도 보입니다. 제목 · 마감일은 최신 정보입니다. "
+    + "로그아웃하면 이 브라우저에서는 지워지고, 다시 로그인하면 불러옵니다.";
+
+  function updateFavNote() {
+    favNote.textContent = favStore && favStore.connected() ? FAV_NOTE_SERVER : FAV_NOTE_LOCAL;
+  }
 
   function showLoginMessage(text) {
     loginMsg.textContent = text;
@@ -1575,6 +1589,7 @@
       savedHash = sessionStorage.getItem(RETURN_KEY);
       sessionStorage.removeItem(RETURN_KEY);
     } catch (e) { /* 저장공간을 쓸 수 없는 브라우저: 조건 없이 첫 화면 */ }
+    cameFromLogin = savedHash !== null && result === null;
     if (location.pathname !== "/" || (result === null && savedHash === null)) return;
     const hash = savedHash && savedHash.charAt(0) === "#" ? savedHash : location.hash;
     history.replaceState(null, "", "/" + hash);
@@ -1595,11 +1610,33 @@
       csrf = null;
       loginButton.hidden = true;
       logoutButton.hidden = true;
+      withdrawButton.hidden = true;
       return;
     }
     csrf = me.loggedIn ? { header: me.csrfHeader, token: me.csrfToken } : null;
     loginButton.hidden = !me.loginAvailable || me.loggedIn;
     logoutButton.hidden = !me.loggedIn;
+    withdrawButton.hidden = !me.loggedIn;
+
+    // 즐겨찾기를 서버와 맞춘다 (12/25). 로그인 직후면 합치고, 아니면 서버 목록으로 덮어쓴다(favorites.js)
+    if (favStore) {
+      if (me.loggedIn) {
+        await favStore.connect({ csrfHeader: me.csrfHeader, csrfToken: me.csrfToken, merge: cameFromLogin });
+      } else if (favStore.connected()) {
+        favStore.disconnect(false);
+      }
+    }
+    cameFromLogin = false;
+    updateFavNote();
+  }
+
+  if (favStore) {
+    favStore.onError(function (message) {
+      showLoginMessage(message);
+      updateFavNote();
+    });
+    // 서버가 401 을 주면 그 세션은 이미 끊겼다 → 다시 읽으면 비로그인으로 답하므로 되풀이되지 않는다
+    favStore.onSignedOut(function () { loadLoginState(); });
   }
 
   loginButton.addEventListener("click", function () {
@@ -1618,11 +1655,46 @@
       // 어느 쪽이든 상태를 다시 읽어 버튼을 맞춘다. 다시 읽으면 새 토큰을 받으므로 한 번 더 누르면 된다.
       await fetch("/logout", { method: "POST", headers: headers });
       await loadLoginState();
-      showLoginMessage(logoutButton.hidden ? "로그아웃했습니다." : "로그아웃하지 못했습니다. 한 번 더 눌러 주세요.");
+      if (logoutButton.hidden) {
+        // 공용 컴퓨터에서 다음 사람이 보지 않게 이 브라우저의 즐겨찾기 사본도 지운다(서버에는 남는다, 12/25)
+        if (favStore) favStore.disconnect(true);
+        updateFavNote();
+        showLoginMessage("로그아웃했습니다. 이 브라우저의 즐겨찾기도 지웠습니다(다시 로그인하면 불러옵니다).");
+      } else {
+        showLoginMessage("로그아웃하지 못했습니다. 한 번 더 눌러 주세요.");
+      }
     } catch (e) {
       showLoginMessage("서버에 연결할 수 없습니다.");
     } finally {
       logoutButton.disabled = false;
+    }
+  });
+
+  // 회원 탈퇴 (12/25, D-031 "탈퇴 시 즉시 파기"). DELETE /api/v1/me + CSRF 토큰 → 204
+  // 서버: 회원 줄 · 즐겨찾기 삭제 → 카카오 연결 끊기 → 세션 삭제. 화면: 이 브라우저의 즐겨찾기 사본도 지운다
+  withdrawButton.addEventListener("click", async function () {
+    if (!csrf) return;
+    const sure = window.confirm("회원 탈퇴를 할까요?\n\n서버에 저장된 즐겨찾기와 회원 정보(카카오 회원번호)를 바로 지우고, "
+      + "카카오 계정과의 연결도 끊습니다. 되돌릴 수 없습니다.\n(검색 · 즐겨찾기는 로그인 없이 계속 쓸 수 있습니다.)");
+    if (!sure) return;
+    withdrawButton.disabled = true;
+    try {
+      const headers = {};
+      headers[csrf.header] = csrf.token;
+      const response = await fetch("/api/v1/me", { method: "DELETE", headers: headers });
+      if (response.status === 204) {
+        if (favStore) favStore.disconnect(true);
+        await loadLoginState();
+        showLoginMessage("탈퇴했습니다. 회원 정보와 서버의 즐겨찾기를 지웠습니다.");
+        window.scrollTo(0, 0);
+      } else {
+        await loadLoginState();
+        showLoginMessage("탈퇴하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.");
+      }
+    } catch (e) {
+      showLoginMessage("서버에 연결할 수 없습니다.");
+    } finally {
+      withdrawButton.disabled = false;
     }
   });
 

@@ -5,7 +5,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import kr.hojun.policymatch.member.MemberStore;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 
 /**
@@ -18,20 +20,28 @@ import org.springframework.security.web.authentication.SimpleUrlAuthenticationSu
  * 로그인 전에 보던 검색 조건(# 뒤)은 화면이 sessionStorage 에 적어 두었다가 되살린다(index.html).
  *
  * 세션 번호는 이 처리 전에 스프링 시큐리티가 새로 바꾼다(세션 고정 공격 방지, 기본 동작). 여기서 따로 하지 않는다.
+ *
+ * 12/25: 회원 줄을 이때 만든다(이미 있으면 그대로, MemberStore.ensure). 로그인이 필요한 API 는 이 줄이 있어야 동작한다 —
+ * 다른 기기에서 탈퇴해 줄이 없어진 세션은 다음 요청 때 끊긴다(CurrentMember).
  */
 public class LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
     private final int idleSeconds;
+    private final MemberStore members;
 
-    public LoginSuccessHandler(int idleSeconds) {
+    public LoginSuccessHandler(int idleSeconds, MemberStore members) {
         super("/");
         setAlwaysUseDefaultTargetUrl(true);
         this.idleSeconds = idleSeconds;
+        this.members = members;
     }
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException, ServletException {
+        if (authentication instanceof OAuth2AuthenticationToken token) {
+            members.ensure(token.getAuthorizedClientRegistrationId(), token.getName());
+        }
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.setMaxInactiveInterval(idleSeconds);

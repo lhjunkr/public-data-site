@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -129,6 +130,20 @@ class SecurityRulesTest {
         mvc.perform(get("/api/v1/me/favorites").with(from("198.51.100.7")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(noSession());
+    }
+
+    @Test
+    void 비로그인이_CSRF_검사_대상에_보내면_403() throws Exception {
+        // 이때 세션(쿠키)이 생기지 않는지(SessionOnlyCsrfTokenRepository, 12/25)는 실제 톰캣으로 SessionCookieTest 가 본다.
+        // 여기서 noSession() 을 보면 안 된다: 테스트 도구 csrf() 가 한 번 쓰이면 같은 컨텍스트의 토큰 저장소를
+        // 테스트용(세션에 저장)으로 바꿔 끼워, 실행 순서에 따라 결과가 달라진다(12/2 WithdrawalApiTest 에서 발견).
+        mvc.perform(post("/logout").with(from("198.51.100.14")))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/me").with(from("198.51.100.14")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/me/favorites/merge").with(from("198.51.100.14"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

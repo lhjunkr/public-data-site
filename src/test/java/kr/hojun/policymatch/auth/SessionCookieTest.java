@@ -53,6 +53,21 @@ class SessionCookieTest {
         assertEquals(400, match.statusCode(), match.body());
         assertTrue(match.body().contains("age"), match.body());
         assertTrue(match.headers().allValues("Set-Cookie").isEmpty(), match.headers().allValues("Set-Cookie").toString());
+
+        // CSRF 검사 대상에 토큰 없이 보내도 403 만 받고 쿠키는 생기지 않는다 (12/25, SessionOnlyCsrfTokenRepository).
+        // 기본 저장소였다면 토큰을 저장하려고 세션을 만들어 Set-Cookie 가 붙는다. 이 검사는 MockMvc 가 아니라 여기서만 한다
+        // (테스트 도구 csrf() 가 MockMvc 컨텍스트의 토큰 저장소를 바꿔 끼우기 때문, SecurityRulesTest 주석).
+        List<HttpRequest.Builder> unsafe = List.of(
+                request("/logout", "203.0.113.31").POST(HttpRequest.BodyPublishers.noBody()),
+                request("/api/v1/me", "203.0.113.31").DELETE(),
+                request("/api/v1/me/favorites/merge", "203.0.113.31")
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{}")));
+        for (HttpRequest.Builder builder : unsafe) {
+            HttpResponse<String> r = send(builder);
+            assertEquals(403, r.statusCode(), r.uri().toString());
+            assertTrue(r.headers().allValues("Set-Cookie").isEmpty(), r.uri() + " → " + r.headers().allValues("Set-Cookie"));
+        }
     }
 
     @Test
