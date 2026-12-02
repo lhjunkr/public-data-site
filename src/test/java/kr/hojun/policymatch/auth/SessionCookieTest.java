@@ -44,10 +44,14 @@ class SessionCookieTest {
             assertEquals(200, r.statusCode(), path);
             assertTrue(r.headers().allValues("Set-Cookie").isEmpty(), path + " → " + r.headers().allValues("Set-Cookie"));
         }
+        // 검색 POST 도 CSRF 토큰 없이 컨트롤러까지 가고(403 이 아니라 입력 검사의 400) 쿠키를 만들지 않는다.
+        // 일부러 나이를 빼서 보낸다: 맞는 조건으로 보내면 결과가 DB 의 시도 데이터에 따라 달라진다
+        // (12/2 CI: 빈 DB 에서는 시도 '11' 이 없어 200 이 아니었다 — 맥 DB 에는 수집한 데이터가 있어 통과했었다).
         HttpResponse<String> match = send(request("/api/v1/policies/match", "203.0.113.31")
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"age\":25,\"sido\":\"11\"}")));
-        assertEquals(200, match.statusCode(), match.body());
+                .POST(HttpRequest.BodyPublishers.ofString("{\"sido\":\"11\"}")));
+        assertEquals(400, match.statusCode(), match.body());
+        assertTrue(match.body().contains("age"), match.body());
         assertTrue(match.headers().allValues("Set-Cookie").isEmpty(), match.headers().allValues("Set-Cookie").toString());
     }
 
