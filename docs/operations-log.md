@@ -22,6 +22,20 @@
 - `policy` 전체 행과 활성의 차이(11/25: 58건)는 API에서 사라진 정책이다. 지우지 않고 비활성으로 두며, 다시 나타나면 같은 id로 되살린다(D-014).
 - 원본과 수집 건수의 차이(11/25: 4,069 − 3,994 = 75건)는 이번 수집에서 보이지 않은 정책의 원본이다. 원본도 지우지 않는다.
 
+## 12/3 — 알림 구독 ② 운영 배포 (12/27)
+
+PR #90 → 머지 `fdbfb11`. 운영 서버에는 아직 `RESEND_API_KEY`가 없다 — 주간 요약은 '발송 꺼짐'으로 건너뛰고, 미확인 파기(04:35)만 돈다. 확인은 Claude가 내장 브라우저로 15:12에 했다.
+
+| 확인 | 결과 |
+|---|---|
+| `/health` | `UP` · `db UP` · `fdbfb11` — 새 앱이 떴다 = V15 적용 성공 |
+| `GET /api/v1/subscriptions/available` | `200 {"available":false}` — 키가 없어 꺼짐(의도대로) |
+| `POST /api/v1/subscriptions/unsubscribe?t=short` · 토큰 없음 | 둘 다 `400` "링크가 올바르지 않습니다…" — CSRF(`403`)가 아니라 컨트롤러까지 간다 |
+| `POST …/unsubscribe?t=`(모양만 맞는 43자) | `200` "이미 수신거부된 상태입니다…" — 없는(이미 지워진) 토큰은 오류가 아니라 '이미 수신거부'로 답한다. 두 번 눌러도 안전 |
+| `GET /api/v1/admin/subscriptions` · `POST …/admin/subscriptions/digest` (토큰 없음) | 둘 다 `401` |
+| `/unsubscribe.html` | `200` · `noindex` · 토큰 없이 열면 "링크에 수신거부 정보가 없습니다…" |
+| `/privacy.html` | '마지막 알림 메일을 처리한 시각' · 메일 앱 '구독 취소' 안내 포함 |
+
 ## 12/3 — 알림 구독 ② 주간 요약 메일 · 수신거부 · 미확인 자동 파기 로컬 확인 (12/27)
 
 결정은 [D-032](decisions.md) '12/27 추가'. 스키마 변경 V15(`subscription.last_digest_at` + 키 `(status, last_digest_at)`). 새 설정은 모두 기본값이 있어 환경변수는 늘지 않는다: `subscribe.digest-cron=0 5 8 * * *`(주간 요약, 매일 08:05에 차례가 된 구독만) · `subscribe.purge-cron=0 35 4 * * *`(미확인 신청 파기) · `subscribe.digest-max-per-run=40` · `subscribe.digest-pause-ms=500`. 운영 서버에는 아직 `RESEND_API_KEY`가 없어 주간 요약은 '발송 꺼짐'으로 건너뛰고, 미확인 파기만 돈다.
