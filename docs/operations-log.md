@@ -22,6 +22,20 @@
 - `policy` 전체 행과 활성의 차이(11/25: 58건)는 API에서 사라진 정책이다. 지우지 않고 비활성으로 두며, 다시 나타나면 같은 id로 되살린다(D-014).
 - 원본과 수집 건수의 차이(11/25: 4,069 − 3,994 = 75건)는 이번 수집에서 보이지 않은 정책의 원본이다. 원본도 지우지 않는다.
 
+## 12/3 — 알림 구독 ② 운영 배포 (12/27)
+
+PR #90 → 머지 `fdbfb11`. 운영 서버에는 아직 `RESEND_API_KEY`가 없다 — 주간 요약은 '발송 꺼짐'으로 건너뛰고, 미확인 파기(04:35)만 돈다. 확인은 Claude가 내장 브라우저로 15:12에 했다.
+
+| 확인 | 결과 |
+|---|---|
+| `/health` | `UP` · `db UP` · `fdbfb11` — 새 앱이 떴다 = V15 적용 성공 |
+| `GET /api/v1/subscriptions/available` | `200 {"available":false}` — 키가 없어 꺼짐(의도대로) |
+| `POST /api/v1/subscriptions/unsubscribe?t=short` · 토큰 없음 | 둘 다 `400` "링크가 올바르지 않습니다…" — CSRF(`403`)가 아니라 컨트롤러까지 간다 |
+| `POST …/unsubscribe?t=`(모양만 맞는 43자) | `200` "이미 수신거부된 상태입니다…" — 없는(이미 지워진) 토큰은 오류가 아니라 '이미 수신거부'로 답한다. 두 번 눌러도 안전 |
+| `GET /api/v1/admin/subscriptions` · `POST …/admin/subscriptions/digest` (토큰 없음) | 둘 다 `401` |
+| `/unsubscribe.html` | `200` · `noindex` · 토큰 없이 열면 "링크에 수신거부 정보가 없습니다…" |
+| `/privacy.html` | '마지막 알림 메일을 처리한 시각' · 메일 앱 '구독 취소' 안내 포함 |
+
 ## 12/3 — 알림 구독 ② 주간 요약 메일 · 수신거부 · 미확인 자동 파기 로컬 확인 (12/27)
 
 결정은 [D-032](decisions.md) '12/27 추가'. 스키마 변경 V15(`subscription.last_digest_at` + 키 `(status, last_digest_at)`). 새 설정은 모두 기본값이 있어 환경변수는 늘지 않는다: `subscribe.digest-cron=0 5 8 * * *`(주간 요약, 매일 08:05에 차례가 된 구독만) · `subscribe.purge-cron=0 35 4 * * *`(미확인 신청 파기) · `subscribe.digest-max-per-run=40` · `subscribe.digest-pause-ms=500`. 운영 서버에는 아직 `RESEND_API_KEY`가 없어 주간 요약은 '발송 꺼짐'으로 건너뛰고, 미확인 파기만 돈다.
@@ -32,6 +46,8 @@
 | V15 | 앱 시작 뒤 `last_digest_at` 칸 `UPDATE` 성공 = 적용됨 |
 | 준비 | 구독 23(25세 · 서울)의 `last_digest_at`을 `2026-11-01`로 되돌림. 처음 처리하는 구독은 '최근 7일 안에 들어온 정책'만 새 정책으로 세는데, 로컬 DB에 그런 정책이 없으면 새 정책 · 마감 임박 모두 0건 = 설계대로 메일을 보내지 않는다. 11/1 이후 들어온 정책이 새 정책으로 잡히게 했다 |
 | 관리용 '지금 보내기' (`POST /api/v1/admin/subscriptions/digest`) | `{"due":1,"sent":1,"empty":0,"failed":0}` (14:59 무렵) = **테스트 메일 수신** — Resend로 실제 발송, 메일함 도착 |
+| 메일 위치 (Gmail) | **받은편지함**(스팸함 아님) · 보낸 사람 옆에 **'구독 취소' 버튼 표시** = `List-Unsubscribe` 머리글을 Gmail이 인식 |
+| 메일 속 정책 링크 (`/p/{id}`) | 상세 페이지 열림. 처음 눌렀을 때는 'localhost에서 연결을 거부했습니다' — 맥의 앱이 꺼져 있었다(로컬 링크는 `http://localhost:8080`). 앱을 다시 켠 뒤 열림 |
 | 메일 맨 아래 '수신거부' 클릭 | `unsubscribe.html`이 열리며 바로 처리 → `subscription` 줄 수 **1 → 0** (15:00) = **수신거부 1클릭 동작** |
 
 - 수신거부 토큰은 메일 속 링크에만 있다. 링크로 해지가 됐다는 것은 그 메일을 받아 연 사람이 해지했다는 뜻이다.
@@ -43,7 +59,7 @@
 3. **맥에서만 실패하는 테스트 — 테스트가 개발용 `.env`를 읽었다.** 앱은 `spring.config.import=optional:file:.env`로 `.env`를 읽고, 테스트도 같은 설정으로 뜬다. 12/26 로컬 확인용으로 맥 `.env`에 넣은 `APP_BASE_URL=http://localhost:8080`이 테스트에 들어가 수신거부 머리글의 주소가 바뀌었다. `.env`가 없는 CI에서는 통과했을 테스트다. `build.gradle` 테스트 설정에 `subscribe.base-url`을 고정해(시스템 속성이 `.env`보다 우선) 어디서 돌려도 결과가 같게 했다. 발송 키를 빈 값으로 고정한 것(12/26)과 같은 이유다.
 
 **남은 것**
-- 메일이 받은편지함 / 스팸함 중 어디로 갔는지, Gmail '구독 취소' 버튼이 보이는지, 원본의 SPF · DKIM · DMARC `PASS` — 사용자 확인 전
+- 원본의 SPF · DKIM · DMARC `PASS` — 사용자 확인 전
 - 운영 켜기: 운영용 Resend 키를 따로 발급 → 서버 `.env` + 서버 compose 파일에 `RESEND_API_KEY` 줄(CD는 compose를 옮기지 않음) → 휴대폰으로 신청 · 확인 · 수신거부
 - 반송 · 스팸 신고 웹훅, 1년마다 조건 다시 확인 메일 — 출시 뒤 (D-032 대가)
 
