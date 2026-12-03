@@ -92,6 +92,18 @@
   .fb-error { color: #c0192b; font-size: 13px; margin: 6px 0 0; min-height: 1px; }
   .fb-done { font-size: 15px; margin: 8px 0 4px; }
   #feedback-form button[type="submit"] { margin-top: 8px; }
+  /* 알림 구독 (12/26, D-032). 신청 창은 의견 보내기 창과 같은 모양 */
+  .subscribe-row { margin: 2px 0 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .subscribe-row[hidden] { display: none; }
+  .subscribe-row .sub-note { font-size: 12px; color: #888; }
+  #subscribe-form { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 0; border: 0; border-radius: 0; }
+  #subscribe-form[hidden] { display: none; }
+  #subscribe-form label { font-size: 13px; color: #555; margin-top: 8px; }
+  #subscribe-form label.check { display: flex; align-items: center; gap: 6px; margin-top: 0; color: #333; font-size: 13px; }
+  #subscribe-form label.check input { width: auto; }
+  #subscribe-form button[type="submit"] { margin-top: 8px; }
+  #subscribe-form .hint { font-size: 12px; color: #888; }
+  .sub-conditions { font-size: 14px; background: #f1f5fb; border: 1px solid #dde6f3; border-radius: 8px; padding: 8px 12px; margin: 0; }
   .subtitle { color: #666; font-size: 14px; margin: 0 0 20px; }
 
   form {
@@ -363,6 +375,11 @@
 <p id="error"></p>
 <p id="summary"></p>
 <p id="hint"></p>
+<!-- 알림 구독 (12/26, D-032). 검색 결과가 있을 때(0건 포함)만, 서버에 메일 발송 설정이 있을 때만 보인다 -->
+<p id="subscribe-row" class="subscribe-row" hidden>
+  <button type="button" id="subscribe-open" class="feedback-open">✉ 이 조건으로 새 정책 알림 받기</button>
+  <span class="sub-note">주 1회 이메일 · 로그인 없이</span>
+</p>
 <div id="keyword-box" class="keyword" hidden>
   <input type="search" id="keyword" maxlength="50" placeholder="결과 안에서 찾기 (예: 월세, 인턴)" aria-label="결과 안에서 키워드로 찾기" autocomplete="off">
 </div>
@@ -433,6 +450,42 @@
   </div>
 </div>
 
+<!-- 알림 구독 창 (12/26, D-032). 지금 화면의 검색 조건으로 신청한다. 확인 메일의 링크에서 버튼을 눌러야 구독이 시작된다 -->
+<div id="subscribe" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="subscribe-title">
+    <div class="sheet-head">
+      <h2 id="subscribe-title">새 정책 알림 받기</h2>
+      <button type="button" id="subscribe-close" class="icon" aria-label="닫기">✕</button>
+    </div>
+    <form id="subscribe-form" novalidate>
+      <p class="sub-conditions">조건: <span id="sub-conditions"></span></p>
+      <span class="hint">이 조건에 맞는 새 정책과 마감이 가까운 정책을 주 1회 이메일로 보내 드립니다. 조건을 바꾸려면 다시 검색한 뒤 신청하세요(확인하면 이전 조건을 대신합니다).</span>
+
+      <label for="sub-email">받을 이메일 (필수)</label>
+      <input type="email" id="sub-email" maxlength="254" placeholder="you@example.com" autocomplete="email">
+
+      <div class="consent">
+        <strong>개인정보 수집 · 이용 안내</strong>
+        <ul>
+          <li>항목: 이메일 주소, 위 검색 조건(나이 · 시도, 입력한 경우 연소득 · 취업 상태)</li>
+          <li>목적: 조건에 맞는 정책 알림 메일 발송</li>
+          <li>보관 기간: 구독을 해지하면 바로 삭제. 확인 메일의 링크를 24시간 안에 누르지 않으면 삭제</li>
+          <li>보관 · 처리 위치: 일본(도쿄) 오라클 클라우드 서버, 메일 발송은 미국 Resend (국외 이전)</li>
+          <li>만 14세 미만은 신청할 수 없습니다.</li>
+          <li>동의하지 않으면 알림을 받을 수 없습니다. 검색 등 다른 기능은 그대로 쓸 수 있습니다.</li>
+          <li>자세한 내용: <a href="/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></li>
+        </ul>
+        <label class="check"><input type="checkbox" id="sub-consent"> 위 내용에 동의합니다 (필수)</label>
+      </div>
+
+      <input type="text" id="sub-website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p id="sub-error" class="fb-error"></p>
+      <button type="submit" id="sub-submit">확인 메일 받기</button>
+    </form>
+    <p id="sub-done" class="fb-done" hidden></p>
+  </div>
+</div>
+
 <script src="/js/favorites.js?v=1225"></script>
 <script>
 (function () {
@@ -456,6 +509,7 @@
   const keywordInput = document.getElementById("keyword");
   const emptyEl = document.getElementById("empty");
   const updatedEl = document.getElementById("updated");
+  const subscribeRow = document.getElementById("subscribe-row");
 
   const PAGE_SIZE = 20;      // 한 번에 그리는 카드 수. 휴대폰에서 485건을 한꺼번에 그리지 않는다
   let shown = PAGE_SIZE;     // 지금 보여 주는 카드 수
@@ -804,6 +858,7 @@
   let sortMode = "popular";  // "popular"(서버가 준 순서) 또는 "deadline". 새로 검색해도 고른 정렬을 유지한다
   let keyword = "";          // 결과 안 키워드 (12/21). 서버로 보내지 않는다. 새로 검색하면 비운다
   let lastQuery = null;      // 지금 화면에 결과가 나와 있는 검색 조건 {age, sido, income?, job?} — 폼 값이 아니라 결과의 조건
+  let subscribeAvailable = false;   // 서버에 메일 발송 설정이 있는가 (12/26, D-032). 없으면 '알림 받기'를 숨긴다
 
   async function loadCategories() {
     try {
@@ -1236,6 +1291,7 @@
   function renderResults(data, query, view) {
     currentPolicies = Array.isArray(data.policies) ? data.policies : [];
     lastQuery = query;
+    updateSubscribeRow();
     activeTab = "all";
     activeChip = "all";
     keyword = "";
@@ -1308,6 +1364,7 @@
     hintEl.textContent = "";
     currentPolicies = [];
     lastQuery = null;
+    updateSubscribeRow();
     renderPage();
 
     submitBtn.disabled = true;
@@ -1425,6 +1482,7 @@
     searchSeq++;
     currentPolicies = [];
     lastQuery = null;
+    updateSubscribeRow();
     keyword = "";
     keywordInput.value = "";
     summaryEl.textContent = "";
@@ -1547,6 +1605,123 @@
     } finally {
       fbSubmit.disabled = false;
       fbSubmit.textContent = "보내기";
+    }
+  });
+
+  // ---- 알림 구독 (12/26, D-032) -----------------------------------------------------
+  // GET /api/v1/subscriptions/available → {available}. 서버에 메일 발송 키가 없으면 '알림 받기' 버튼을 숨긴다.
+  // POST /api/v1/subscriptions {email, age, sido, income?, job?, consent, website} → 202 (아직 구독 아님)
+  //  - 조건은 폼 값이 아니라 지금 화면에 결과가 나와 있는 조건(lastQuery)이다 — 화면에서 본 결과와 같은 조건으로 알림이 간다.
+  //  - 확인 메일의 링크를 열고 '구독 확인' 버튼을 눌러야 구독이 시작된다(이중 확인).
+  //  - 서버는 그 주소가 이미 구독 중인지 알려 주지 않는다(응답 문구가 늘 같다).
+
+  const subOverlay = document.getElementById("subscribe");
+  const subForm = document.getElementById("subscribe-form");
+  const subConditions = document.getElementById("sub-conditions");
+  const subEmail = document.getElementById("sub-email");
+  const subConsent = document.getElementById("sub-consent");
+  const subWebsite = document.getElementById("sub-website");
+  const subError = document.getElementById("sub-error");
+  const subSubmit = document.getElementById("sub-submit");
+  const subDone = document.getElementById("sub-done");
+  let subQuery = null;   // 창을 연 순간의 조건. 창이 열린 동안 결과가 바뀌어도 보이는 조건과 보내는 조건이 같다
+
+  function updateSubscribeRow() {
+    subscribeRow.hidden = !(subscribeAvailable && lastQuery);
+  }
+
+  function optionText(select, value) {
+    for (const option of select.options) {
+      if (option.value === value) return option.textContent;
+    }
+    return value;
+  }
+
+  function subscribeConditionText(q) {
+    return [
+      q.age + "세",
+      optionText(sidoSelect, q.sido),
+      "income" in q ? "연소득 " + q.income.toLocaleString("ko-KR") + "만원" : "연소득 입력 안 함",
+      "job" in q ? optionText(jobSelect, q.job) : "취업 상태 선택 안 함"
+    ].join(" · ");
+  }
+
+  async function loadSubscribeAvailable() {
+    try {
+      const response = await fetch("/api/v1/subscriptions/available");
+      if (!response.ok) return;
+      const data = await response.json();
+      subscribeAvailable = !!(data && data.available === true);
+      updateSubscribeRow();
+    } catch (e) {
+      // 못 불러오면 버튼을 숨긴 채로 둔다. 검색은 그대로 된다
+    }
+  }
+
+  function openSubscribe() {
+    if (!lastQuery) return;
+    subQuery = Object.assign({}, lastQuery);
+    if (!subDone.hidden) {   // 한 번 신청한 뒤 다시 열면 빈 양식부터
+      subForm.reset();
+      subForm.hidden = false;
+      subDone.hidden = true;
+    }
+    subConditions.textContent = subscribeConditionText(subQuery);
+    subError.textContent = "";
+    subOverlay.hidden = false;
+    document.body.style.overflow = "hidden";
+    subEmail.focus();
+  }
+
+  function closeSubscribe() {
+    subOverlay.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  document.getElementById("subscribe-open").addEventListener("click", openSubscribe);
+  document.getElementById("subscribe-close").addEventListener("click", closeSubscribe);
+  subOverlay.addEventListener("click", function (event) {
+    if (event.target === subOverlay) closeSubscribe();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !subOverlay.hidden) closeSubscribe();
+  });
+
+  subForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    subError.textContent = "";
+    const email = subEmail.value.trim();
+    if (email === "") {
+      subError.textContent = "받을 이메일 주소를 입력해 주세요.";
+      return;
+    }
+    if (!subConsent.checked) {
+      subError.textContent = "알림을 받으려면 개인정보 수집 · 이용에 동의해 주세요.";
+      return;
+    }
+
+    const body = Object.assign({}, subQuery, { email: email, consent: true, website: subWebsite.value });
+    subSubmit.disabled = true;
+    subSubmit.textContent = "보내는 중...";
+    try {
+      const response = await fetch("/api/v1/subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await response.json().catch(function () { return null; });
+      if (!response.ok) {
+        subError.textContent = data && data.message ? data.message : "신청하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+        return;
+      }
+      subDone.textContent = data && data.message ? data.message : "확인 메일을 보냈습니다.";
+      subForm.hidden = true;
+      subDone.hidden = false;
+    } catch (e) {
+      subError.textContent = "서버에 연결할 수 없습니다.";
+    } finally {
+      subSubmit.disabled = false;
+      subSubmit.textContent = "확인 메일 받기";
     }
   });
 
@@ -1703,6 +1878,7 @@
   Promise.all([loadSido(), loadJobStatuses(), loadCategories()]).then(restoreFromUrl);
   loadDataStatus();
   loadLoginState();
+  loadSubscribeAvailable();
   window.addEventListener("popstate", function () { restoreFromUrl(); });
 })();
 </script>

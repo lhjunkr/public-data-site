@@ -35,11 +35,13 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 @Configuration
 public class SecurityConfig {
 
-    /** CSRF 검사를 하지 않는 요청 — 쿠키를 쓰지 않는 공개 API 와 헤더 토큰을 쓰는 관리용 API */
+    /** CSRF 검사를 하지 않는 요청 — 쿠키를 쓰지 않는 공개 API(12/26 알림 구독 2개 추가)와 헤더 토큰을 쓰는 관리용 API */
     static final String[] CSRF_EXEMPT = {
             "/api/v1/policies/match",   // 검색 (공개)
             "/api/v1/feedback",         // 의견 보내기 (공개, IP 요청 제한)
             "/api/v1/usage/tab",        // 탭 누름 지표 (공개)
+            "/api/v1/subscriptions",          // 알림 구독 신청 (공개, IP 요청 제한 · 확인 메일, D-032 12/26)
+            "/api/v1/subscriptions/confirm",  // 구독 확인 — 쿠키가 아니라 메일 속 토큰이 열쇠다. 위조 요청은 토큰을 모른다
             "/api/v1/admin/**"          // 관리용 — X-Admin-Token 헤더. 다른 사이트는 이 헤더를 실어 보낼 수 없다
     };
 

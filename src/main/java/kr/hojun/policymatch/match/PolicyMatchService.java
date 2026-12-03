@@ -50,6 +50,15 @@ public class PolicyMatchService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "정책을 찾을 수 없습니다: " + id));
     }
 
+    /**
+     * 조건 검증 전체 — 형식(DB 없음) + 시도 코드가 실제로 있는지(DB). 틀리면 400.
+     * 알림 구독(D-032, 12/26)이 검색과 같은 규칙으로 조건을 받으려고 부른다.
+     */
+    public void validateConditions(MatchRequest request) {
+        validateInput(request);
+        requireKnownSido(request.sido());
+    }
+
     /** 형식 검증. DB 를 쓰지 않는다. */
     void validateInput(MatchRequest request) {
         if (request == null) {

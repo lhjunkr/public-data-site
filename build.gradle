@@ -59,4 +59,7 @@ tasks.named('test') {
 	// 탈퇴 테스트가 진짜 카카오 '연결 끊기'를 부르지 않게 어드민 키를 비운다(12/25). 맥 .env 의 실제 키보다 이 값이 이긴다.
 	// 요청 모양은 KakaoUnlinkClientTest 가 가짜 서버로 본다.
 	systemProperty 'kakao.login.admin-key', ''
+	// 테스트는 진짜 Resend 로 메일을 보내지 않는다(D-032 12/26). 맥 .env 의 실제 키보다 이 값이 이긴다.
+	// 신청 · 확인 흐름은 SubscriptionApiTest 가 가짜 발송기(FakeEmailSender)로, 요청 모양은 ResendEmailSenderTest 가 가짜 서버로 본다.
+	systemProperty 'mail.resend.api-key', ''
 }

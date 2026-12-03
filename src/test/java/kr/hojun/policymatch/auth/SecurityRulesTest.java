@@ -87,6 +87,15 @@ class SecurityRulesTest {
         mvc.perform(post("/api/v1/usage/tab").param("code", "no-such-tab").with(from("198.51.100.2")))
                 .andExpect(status().isBadRequest())
                 .andExpect(noSession());
+        // 12/26 알림 구독 (D-032): 이 테스트는 메일 키가 없어(build.gradle) 신청은 503 — 403(CSRF)이 아니면 통과한 것이다
+        mvc.perform(post("/api/v1/subscriptions").with(from("198.51.100.2"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(noSession());
+        mvc.perform(post("/api/v1/subscriptions/confirm").with(from("198.51.100.2"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(noSession());
     }
 
     @Test
