@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 메일 링크로만 오는 페이지라 검색엔진 색인에서 뺀다 -->
+<meta name="robots" content="noindex">
+<title>알림 구독 확인 · 찾아가</title>
+<style>
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    color: #222;
+    background: #fafafa;
+    line-height: 1.65;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 40px 18px 48px; }
+  h1 { font-size: 22px; margin: 8px 0 12px; }
+  p { font-size: 15px; }
+  .hint { font-size: 13px; color: #666; }
+  button {
+    width: 100%;
+    padding: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    background: #1a5fb4;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:disabled { background: #8aa9d6; cursor: default; }
+  .result { font-size: 15px; padding: 12px 14px; border-radius: 8px; margin-top: 16px; }
+  .result.ok { background: #eef7ee; border: 1px solid #b9dcb9; }
+  .result.fail { background: #fdf0f0; border: 1px solid #f0c4c4; color: #8a1c1c; }
+  .result[hidden] { display: none; }
+  a { color: #1a5fb4; }
+</style>
+</head>
+<body>
+<main>
+  <h1>알림 구독 확인</h1>
+  <!-- 페이지를 여는 것만으로는 구독되지 않는다. 버튼을 눌러야 POST 가 간다 (D-032):
+       메일 보안 프로그램이 메일 속 링크를 미리 열어 봐도 구독이 켜지지 않게 한다 -->
+  <p>아래 버튼을 누르면 신청하신 조건으로 정책 알림 메일(주 1회)을 받기 시작합니다.</p>
+  <button type="button" id="confirm">구독 확인</button>
+  <p id="result" class="result" role="status" hidden></p>
+  <p class="hint">직접 신청하지 않으셨다면 이 페이지를 닫으세요. 버튼을 누르지 않으면 메일이 더 가지 않고, 신청은 24시간 뒤 자동으로 지워집니다.</p>
+  <p class="hint"><a href="/">정책 찾기로 가기</a> · <a href="/privacy.html">개인정보 처리방침</a></p>
+</main>
+<script>
+(function () {
+  "use strict";
+
+  // 토큰은 주소의 # 뒤(t=...)에 있다. # 뒤는 브라우저가 서버로 보내지 않아 접속 기록에 남지 않는다.
+  // 읽은 뒤 주소창에서 지워, 방문 기록 · 북마크 · 화면 공유에 남지 않게 한다(새로고침하면 메일의 링크를 다시 열어야 한다).
+  const token = new URLSearchParams(location.hash.slice(1)).get("t");
+  if (location.hash) history.replaceState(null, "", location.pathname);
+
+  const button = document.getElementById("confirm");
+  const result = document.getElementById("result");
+
+  function show(ok, message) {
+    result.textContent = message;
+    result.className = "result " + (ok ? "ok" : "fail");
+    result.hidden = false;
+  }
+
+  if (!token) {
+    button.disabled = true;
+    show(false, "링크에 확인 정보가 없습니다. 확인 메일의 링크를 다시 열어 주세요.");
+    return;
+  }
+
+  button.addEventListener("click", async function () {
+    button.disabled = true;
+    button.textContent = "확인 중...";
+    try {
+      const response = await fetch("/api/v1/subscriptions/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: token })
+      });
+      const data = await response.json().catch(function () { return null; });
+      const message = data && data.message ? data.message : "확인하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+      if (response.ok) {
+        show(true, message);
+        button.textContent = "구독 확인 완료";
+        return;
+      }
+      show(false, message);
+      // 429 · 503 처럼 다시 눌러 볼 수 있는 오류만 버튼을 되살린다. 404 · 410 은 다시 눌러도 같다
+      if (response.status === 429 || response.status >= 500) {
+        button.disabled = false;
+      }
+      button.textContent = "구독 확인";
+    } catch (e) {
+      show(false, "서버에 연결할 수 없습니다. 잠시 후 다시 눌러 주세요.");
+      button.disabled = false;
+      button.textContent = "구독 확인";
+    }
+  });
+})();
+</script>
+</body>
+</html>
