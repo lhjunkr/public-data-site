@@ -2,6 +2,7 @@ package kr.hojun.policymatch.mail;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,7 +17,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Resend 로 메일을 보낸다 (D-032). POST https://api.resend.com/emails · Authorization: Bearer {API 키}
- * 본문: {"from": "...", "to": ["..."], "subject": "...", "text": "...", "html": "..."} → 200 {"id": "..."}
+ * 본문: {"from": "...", "to": ["..."], "subject": "...", "text": "...", "html": "...", "headers": {...}} → 200 {"id": "..."}
+ * 12/27: 머리글(headers)과 Idempotency-Key 를 함께 보낼 수 있다 — 주간 요약의 수신거부 · 중복 방지
  *
  *  ① SMTP 가 아니라 HTTPS API — 지금 쓰는 RestClient 그대로이고(새 라이브러리 없음), 오라클 서버의 25번 포트 차단과 상관없다.
  *  ② 키가 없으면 꺼짐 — mail.resend.api-key 가 비면 enabled() = false, 구독 기능 전체가 꺼진다(카카오 키와 같은 방식).
@@ -57,17 +59,27 @@ public class ResendEmailSender implements EmailSender {
         if (!enabled()) {
             throw new IllegalStateException("메일 발송 설정(mail.resend.api-key · mail.from)이 없습니다.");
         }
-        byte[] body = objectMapper.writeValueAsString(Map.of(
-                "from", from,
-                "to", List.of(email.to()),
-                "subject", email.subject(),
-                "text", email.text(),
-                "html", email.html())).getBytes(StandardCharsets.UTF_8);
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("from", from);
+        json.put("to", List.of(email.to()));
+        json.put("subject", email.subject());
+        json.put("text", email.text());
+        json.put("html", email.html());
+        if (!email.headers().isEmpty()) {
+            json.put("headers", email.headers());   // 12/27: 수신거부 머리글(RFC 8058)
+        }
+        byte[] body = objectMapper.writeValueAsString(json).getBytes(StandardCharsets.UTF_8);
         try {
             restClient.post()
                     .uri(url)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                     .header(HttpHeaders.USER_AGENT, "chajaga/1.0")
+                    .headers(h -> {
+                        // 12/27: 배치가 같은 메일을 다시 보내려 해도(재시도 · 겹친 실행) Resend 가 24시간 안의 같은 열쇠는 한 번만 보낸다
+                        if (email.idempotencyKey() != null) {
+                            h.set("Idempotency-Key", email.idempotencyKey());
+                        }
+                    })
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()

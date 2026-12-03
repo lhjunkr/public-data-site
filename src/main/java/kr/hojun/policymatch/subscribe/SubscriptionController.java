@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
  *   GET  /api/v1/subscriptions/available  → 200 {available}       화면이 '알림 받기' 버튼을 보일지 정한다
  *   POST /api/v1/subscriptions            → 202 {message}         신청 · 확인 메일 (아직 구독 아님)
  *   POST /api/v1/subscriptions/confirm    → 200 · 404 · 410       확인 페이지의 버튼
+ *   POST /api/v1/subscriptions/unsubscribe?t=토큰 → 200            수신거부 (12/27, 메일 앱 '구독 취소' · 수신거부 페이지)
  *
  * 쿠키로 사람을 알아보지 않으므로(신청은 공개, 확인은 메일 속 토큰이 열쇠) CSRF 검사에서 뺀다(SecurityConfig).
  */
@@ -60,6 +62,19 @@ public class SubscriptionController {
             case EXPIRED -> body(HttpStatus.GONE,
                     "확인 기한(" + SubscriptionStore.CONFIRM_HOURS + "시간)이 지났습니다. 사이트에서 다시 신청해 주세요.");
         };
+    }
+
+    /**
+     * 수신거부 (12/27, RFC 8058 1클릭). 메일 앱의 '구독 취소' 버튼은 메일 머리글 List-Unsubscribe 의 주소로
+     * POST · 본문 "List-Unsubscribe=One-Click"(application/x-www-form-urlencoded)를 보낸다. 수신거부 페이지도 같은 주소를 부른다.
+     * 토큰은 주소의 ?t= 로 받고 본문은 보지 않는다. 이미 해지된 토큰도 200 — 같은 요청을 여러 번 보내도 결과가 같다.
+     */
+    @PostMapping("/unsubscribe")
+    public Map<String, String> unsubscribe(@RequestParam(name = "t", required = false) String token) {
+        boolean removed = service.unsubscribe(token);
+        return Map.of("message", removed
+                ? "수신거부되었습니다. 이메일 주소와 조건을 지웠고, 더 이상 알림 메일을 보내지 않습니다."
+                : "이미 수신거부된 상태입니다. 더 이상 알림 메일이 가지 않습니다.");
     }
 
     @ExceptionHandler(ResponseStatusException.class)

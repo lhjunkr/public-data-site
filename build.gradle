@@ -62,4 +62,11 @@ tasks.named('test') {
 	// 테스트는 진짜 Resend 로 메일을 보내지 않는다(D-032 12/26). 맥 .env 의 실제 키보다 이 값이 이긴다.
 	// 신청 · 확인 흐름은 SubscriptionApiTest 가 가짜 발송기(FakeEmailSender)로, 요청 모양은 ResendEmailSenderTest 가 가짜 서버로 본다.
 	systemProperty 'mail.resend.api-key', ''
+	// 주간 요약 · 미확인 정리 예약을 끈다(12/27). 테스트가 그 시각에 돌아도 실행되지 않게 — 테스트는 run() · purge() 를 직접 부른다
+	systemProperty 'subscribe.digest-cron', '-'
+	systemProperty 'subscribe.purge-cron', '-'
+	systemProperty 'subscribe.digest-pause-ms', '0'
+	// 메일 속 링크의 앞부분을 고정한다(12/27). 맥 .env 의 APP_BASE_URL=http://localhost:8080 이 테스트까지 들어오면
+	// 맥에서만 실패하고 CI(.env 없음)에서는 통과하는 테스트가 된다
+	systemProperty 'subscribe.base-url', 'https://chajaga.com'
 }
