@@ -155,6 +155,24 @@ public class SubscriptionService {
         return ConfirmOutcome.CONFIRMED;
     }
 
+    /**
+     * 수신거부 (12/27). 토큰의 주소에 해당하는 줄을 모두 지운다 — 해지 즉시 파기(처리방침 2항).
+     * 토큰 모양이 틀리면 400. 지운 줄이 있으면 true, 없으면(이미 해지됨) false — 둘 다 성공으로 답한다(다시 눌러도 같은 결과).
+     * IP 요청 제한을 두지 않는다: Gmail 같은 메일 앱의 '구독 취소'는 그 회사 서버에서 POST 가 오므로, 많은 사람의 해지가
+     * 같은 IP 몇 개로 몰린다. 제한에 걸리면 해지가 실패하는데, 해지는 실패하면 안 되는 요청이다. 토큰이 256비트라 맞혀 볼 수도 없다.
+     */
+    @Transactional
+    public boolean unsubscribe(String token) {
+        if (!SubscribeTokens.wellFormed(token)) {
+            throw status(HttpStatus.BAD_REQUEST, "링크가 올바르지 않습니다. 메일의 수신거부 링크를 다시 열어 주세요.");
+        }
+        int removed = store.unsubscribe(token);
+        if (removed > 0) {
+            log.info("구독 해지");
+        }
+        return removed > 0;
+    }
+
     /** 앞뒤 공백을 빼고 소문자로. 대부분의 메일 서비스가 대소문자를 가리지 않으므로 같은 주소를 한 줄로 모은다 */
     static String normalizeEmail(String email) {
         return email == null ? "" : email.strip().toLowerCase(Locale.ROOT);

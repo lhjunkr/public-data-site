@@ -1,7 +1,14 @@
 package kr.hojun.policymatch.subscribe;
 
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import kr.hojun.policymatch.match.MatchRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -104,6 +111,84 @@ public class SubscriptionStore {
     public void deleteById(long id) {
         jdbc.update("DELETE FROM subscription WHERE id = ?", id);
     }
+
+    // ---- 12/27 주간 요약 · 수신거부 · 미확인 파기 (D-032 "12/27 추가") -------------------------------
+
+    /** 주간 요약을 처리하는 간격(일). 이 시간이 지나야 다음 요약 차례가 된다 */
+    public static final int DIGEST_DAYS = 7;
+
+    /**
+     * 주간 요약 차례가 된 구독 — ACTIVE 이고, 한 번도 처리하지 않았거나 마지막 처리 뒤 7일이 지났다.
+     * 오래 기다린 줄부터(처음이면 확인한 시각 기준), 최대 limit 줄.
+     * since = '새 정책'을 셀 시작 시각: 마지막 처리 시각, 처음이면 지금부터 7일 전.
+     *
+     * @param force true 면 7일 조건을 보지 않는다 (관리용 '지금 보내기' 시험용)
+     */
+    public List<DueSubscription> findDue(int limit, boolean force) {
+        return jdbc.query("""
+                SELECT id, email, age, sido, income, job, unsubscribe_token,
+                       COALESCE(last_digest_at, NOW() - INTERVAL %d DAY) AS since
+                FROM subscription
+                WHERE status = 'ACTIVE'
+                  AND (? OR last_digest_at IS NULL OR last_digest_at <= NOW() - INTERVAL %d DAY)
+                ORDER BY COALESCE(last_digest_at, confirmed_at), id
+                LIMIT ?
+                """.formatted(DIGEST_DAYS, DIGEST_DAYS),
+                (rs, i) -> new DueSubscription(
+                        rs.getLong("id"), rs.getString("email"), rs.getInt("age"), rs.getString("sido"),
+                        (Long) rs.getObject("income", Long.class), rs.getString("job"),
+                        rs.getString("unsubscribe_token"), rs.getTimestamp("since").toLocalDateTime()),
+                force, limit);
+    }
+
+    /** 이 구독의 주간 요약을 처리했다(보냈거나, 보낼 정책이 없었다). 다음 차례는 7일 뒤 */
+    public void markDigested(long id) {
+        jdbc.update("UPDATE subscription SET last_digest_at = NOW() WHERE id = ? AND status = 'ACTIVE'", id);
+    }
+
+    /** since 이후 우리 DB 에 처음 들어온 활성 정책 번호. policy.created_at 은 매일 갱신(UPSERT)이 바꾸지 않는다 */
+    public Set<Long> policiesCreatedSince(LocalDateTime since) {
+        return new HashSet<>(jdbc.queryForList(
+                "SELECT id FROM policy WHERE active = TRUE AND created_at > ?", Long.class,
+                Timestamp.valueOf(since)));
+    }
+
+    /**
+     * 수신거부: 이 토큰의 주소에 해당하는 줄을 모두 지운다(구독 · 확인 전 신청 모두). 지운 줄 수, 토큰이 없으면 0.
+     * 반드시 트랜잭션 안에서 부른다 — 주소를 읽고(잠금) 지우는 두 문장이 한 묶음이어야 한다.
+     * (MySQL 은 DELETE 의 하위 질의에서 같은 표를 읽을 수 없어 한 문장으로 쓰지 않는다)
+     */
+    public int unsubscribe(String unsubscribeToken) {
+        List<String> emails = jdbc.queryForList(
+                "SELECT email FROM subscription WHERE unsubscribe_token = ? FOR UPDATE", String.class, unsubscribeToken);
+        if (emails.isEmpty()) {
+            return 0;
+        }
+        return jdbc.update("DELETE FROM subscription WHERE email = ?", emails.get(0));
+    }
+
+    /** 상태별 줄 수 {active, pending} — 관리용. 주소는 꺼내지 않는다 */
+    public Map<String, Integer> countByStatus() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        counts.put("active", 0);
+        counts.put("pending", 0);
+        jdbc.query("SELECT status, COUNT(*) AS n FROM subscription GROUP BY status",
+                rs -> { counts.put(rs.getString("status").toLowerCase(Locale.ROOT), rs.getInt("n")); });
+        return counts;
+    }
+
+    /** 확인 기한(24시간)이 지난 PENDING 을 지운다. 지운 줄 수 */
+    public int purgeExpiredPending() {
+        return jdbc.update("DELETE FROM subscription WHERE status = 'PENDING' AND confirm_expires_at < NOW()");
+    }
+
+    /**
+     * 주간 요약 차례가 된 구독 한 줄.
+     *
+     * @param since 이 시각 이후 처음 들어온 정책을 '새 정책'으로 센다
+     */
+    public record DueSubscription(long id, String email, int age, String sido, Long income, String job,
+                                  String unsubscribeToken, LocalDateTime since) {}
 
     /** @param expired 확인 링크가 만료됐는가 (DB 시각 기준) */
     public record PendingRow(long id, String email, boolean expired) {}

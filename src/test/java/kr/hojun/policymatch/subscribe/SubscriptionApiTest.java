@@ -14,15 +14,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import kr.hojun.policymatch.mail.FakeEmailConfig;
 import kr.hojun.policymatch.mail.FakeEmailSender;
 import kr.hojun.policymatch.mail.OutgoingEmail;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -42,17 +41,9 @@ import org.springframework.web.context.WebApplicationContext;
  *  - 빈 CI DB 에도 있게 시도 코드 '97' 을 테스트 안에서 만든다(끝나면 되돌림).
  */
 @SpringBootTest
+@Import(FakeEmailConfig.class)
 @Transactional
 class SubscriptionApiTest {
-
-    @TestConfiguration
-    static class FakeMail {
-        @Bean
-        @Primary
-        FakeEmailSender fakeEmailSender() {
-            return new FakeEmailSender();
-        }
-    }
 
     private static final Pattern LINK = Pattern.compile("/subscribe-confirm\\.html#t=([A-Za-z0-9_-]{43})");
 

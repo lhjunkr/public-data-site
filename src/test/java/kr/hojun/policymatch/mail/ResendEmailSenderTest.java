@@ -30,6 +30,7 @@ class ResendEmailSenderTest {
     private final AtomicReference<String> authorization = new AtomicReference<>();
     private final AtomicReference<String> contentType = new AtomicReference<>();
     private final AtomicReference<String> body = new AtomicReference<>();
+    private final AtomicReference<String> idempotencyKey = new AtomicReference<>();
 
     @AfterEach
     void stop() {
@@ -44,6 +45,7 @@ class ResendEmailSenderTest {
             calls.incrementAndGet();
             authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
             contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
+            idempotencyKey.set(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
             body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -77,6 +79,32 @@ class ResendEmailSenderTest {
         assertEquals("\"[찾아가] 제목\"", json.get("subject").toString());
         assertEquals("\"글 본문\"", json.get("text").toString());
         assertEquals("\"<p>HTML 본문</p>\"", json.get("html").toString());
+    }
+
+    @Test
+    void 머리글이_없으면_headers와_Idempotency_Key를_보내지_않는다() throws IOException {
+        String url = start(200, "{\"id\":\"x\"}");
+
+        new ResendEmailSender("re_test_key", url, "noreply@mail.chajaga.com", mapper).send(mail());
+
+        assertTrue(mapper.readTree(body.get()).get("headers") == null, body.get());
+        assertEquals(null, idempotencyKey.get());
+    }
+
+    @Test
+    void 수신거부_머리글과_중복_방지_열쇠를_함께_보낸다() throws IOException {
+        String url = start(200, "{\"id\":\"x\"}");
+        OutgoingEmail digest = new OutgoingEmail("me@example.com", "주간", "글", "<p>글</p>",
+                java.util.Map.of("List-Unsubscribe", "<https://chajaga.com/api/v1/subscriptions/unsubscribe?t=abc>",
+                        "List-Unsubscribe-Post", "List-Unsubscribe=One-Click"),
+                "digest-1-2026-12-27T08:05");
+
+        new ResendEmailSender("re_test_key", url, "noreply@mail.chajaga.com", mapper).send(digest);
+
+        JsonNode headers = mapper.readTree(body.get()).get("headers");
+        assertEquals("\"<https://chajaga.com/api/v1/subscriptions/unsubscribe?t=abc>\"", headers.get("List-Unsubscribe").toString());
+        assertEquals("\"List-Unsubscribe=One-Click\"", headers.get("List-Unsubscribe-Post").toString());
+        assertEquals("digest-1-2026-12-27T08:05", idempotencyKey.get());
     }
 
     @Test

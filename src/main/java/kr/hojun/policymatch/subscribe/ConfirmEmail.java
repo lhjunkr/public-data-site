@@ -66,9 +66,14 @@ public class ConfirmEmail {
 
     /** 예: "25세 · 서울 · 연소득 입력함 · 취업 상태 선택 안 함" */
     String conditionText(MatchRequest c) {
-        String sido = sidoNames.displayName(c.sido()).orElse(c.sido());
+        String sido = sidoName(c.sido());
         return c.age() + "세 · " + sido
                 + " · 연소득 " + (c.income() == null ? "입력 안 함" : "입력함")
                 + " · 취업 상태 " + (c.job() == null ? "선택 안 함" : "선택함");
+    }
+
+    /** 시도 코드 → 화면 이름(설정 application.yml 의 첫 이름). 설정에 없으면 코드 그대로 */
+    String sidoName(String code) {
+        return sidoNames.displayName(code).orElse(code);
     }
 }
