@@ -10,24 +10,26 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 온통청년 API 를 전 페이지 순회하며 원본을 policy_raw 에 적재한다.
+ * 온통청년 API 를 모든 페이지 순회하며 원본을 policy_raw 에 적재한다.
  *
- * 설계 메모
- *  - 정규화는 여기서 하지 않는다. 수집은 "원본 그대로", 가공은 별도 단계로 분리한다.
+ * [설계 메모]
+ *  - 정규화는 여기서 하지 않는다. 수집은 "원본 그대로" 하고 가공은 별도 단계로 분리한다.
  *    API 응답 형태가 바뀌거나 정규화 규칙이 틀려도 원본이 남아 있으면 다시 만들 수 있다.
- *  - totCount 는 신뢰하되 맹신하지 않는다. 수집 도중 정책이 추가·삭제되면 값이 흔들리므로
- *    (docs/decisions.md 의 미해결 이슈 O-4), 빈 페이지를 만나면 그 자리에서 멈춘다.
- *  - 실행마다 collect_run 에 결과를 남긴다(D-017). 끝까지 읽고 totCount 의 95% 이상을 받아야 성공이다.
+ *  - totCount 는 참고하되 맹신하지 않는다. 수집 도중 정책이 추가 · 삭제되면 값이 흔들리므로
+ *    (docs/decisions.md 미해결 이슈 O-4), 빈 페이지를 만나면 그 자리에서 멈춘다.
+ *  - 실행마다 collect_run 에 결과를 남긴다. 끝까지 읽고 totCount 의 95% 이상을 받아야 성공이다.
  *    정규화는 마지막으로 성공한 수집을 기준으로 정책을 고르므로, 실패한 수집이 정상 정책을 지우지 못한다.
- *  - 원본 · 수집 기록에는 출처 youth 를 직접 적는다(D-029). 다른 출처의 수집과 성공 여부가 섞이지 않는다.
+ *  - 원본 · 수집 기록에는 출처 youth 를 직접 적는다. 다른 출처의 수집과 성공 여부가 섞이지 않게 하기 위해서다.
  *  - 성공 비율(95%)은 모든 출처가 같은 값을 쓰도록 SourceCollector.MIN_COMPLETE_RATIO 에 둔다.
+ *
+ * 배경: docs/decisions.md D-017 · D-029
  */
 @Service
 public class PolicyCollector implements SourceCollector {
 
     private static final Logger log = LoggerFactory.getLogger(PolicyCollector.class);
     private static final int MAX_PAGES = 200;      // 폭주 방지 상한
-    private static final long PAGE_DELAY_MS = 200; // 상대 서버 배려
+    private static final long PAGE_DELAY_MS = 200; // 상대 서버에 부담을 주지 않도록 페이지 사이에 쉰다
     private static final Source SOURCE = Source.YOUTH;
 
     private final YouthApiClient client;
@@ -50,7 +52,7 @@ public class PolicyCollector implements SourceCollector {
 
     @Override
     public CollectResult collectAll() {
-        // 초 단위로 자른다. collect_run.started_at 과 policy_raw.fetched_at 이 정확히 같은 값이어야 비교가 맞는다.
+        // 초 단위로 자른다. collect_run.started_at 과 policy_raw.fetched_at 이 정확히 같아야 이번 수집분을 골라낼 수 있다
         LocalDateTime startedAt = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         long runId = runs.start(SOURCE, startedAt);
 

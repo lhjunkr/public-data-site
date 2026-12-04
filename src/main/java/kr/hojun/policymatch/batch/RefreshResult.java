@@ -4,7 +4,7 @@ import kr.hojun.policymatch.collect.CollectResult;
 import kr.hojun.policymatch.normalize.NormalizeResult;
 
 /**
- * 수집 + 정규화를 이어서 돌린 결과 (D-020).
+ * 수집 + 정규화를 이어서 실행한 결과.
  *
  * @param collect        수집 결과
  * @param normalize      정규화 결과

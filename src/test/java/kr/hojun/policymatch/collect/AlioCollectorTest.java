@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 잡알리오 수집기 (12/13). 실제 API 대신 정해진 응답을 돌려주는 가짜 클라이언트를 쓰고, DB 는 실제 MySQL 에 쓴 뒤 롤백한다.
+ * 잡알리오 수집기. 실제 API 대신 정해진 응답을 돌려주는 가짜 클라이언트를 쓰고, DB 는 실제 MySQL 에 쓴 뒤 롤백한다.
  */
 @SpringBootTest
 @Transactional
@@ -47,7 +47,7 @@ class AlioCollectorTest {
 
     @Test
     void 요청에는_진행_중_조건과_JSON_형식만_넣고_지역_조건은_넣지_않는다() {
-        // 조건 없이 부르면 마감된 공고까지 115,944건(12/5). 근무지는 여러 값이라 전부 받은 뒤 정규화에서 거른다
+        // 조건 없이 부르면 마감된 공고까지 약 11만 건이 온다. 근무지는 여러 값이라 전부 받은 뒤 정규화에서 거른다
         FakeClient fake = fake(3, 3, 0);
 
         collector(fake).collectAll();
@@ -64,7 +64,7 @@ class AlioCollectorTest {
 
     @Test
     void 두_번_받아도_원본_행이_늘지_않는다() {
-        // 유니크 키 (source, policy_no) 의 upsert. 12/5: 547건의 공고 번호가 모두 달랐다
+        // 유니크 키 (source, policy_no) 로 upsert 한다(실측: 547건의 공고 번호가 모두 달랐다)
         collector(fake(5, 5, 0)).collectAll();
         collector(fake(5, 5, 0)).collectAll();
 
@@ -110,7 +110,7 @@ class AlioCollectorTest {
 
     @Test
     void 조건이_무시된_것처럼_건수가_상한을_넘으면_받기_전에_멈춘다() {
-        // 진행 중 조건이 안 걸리면 totalCount 가 115,944건이 된다. 그대로 받으면 천 번 넘게 호출한다
+        // "진행 중" 조건이 무시되면 totalCount 가 약 11만 건이 된다. 그대로 받으면 천 번 넘게 호출한다
         int tooMany = AlioCollector.MAX_PAGES * PER_PAGE + 1;
         FakeClient fake = fake(tooMany, tooMany, 0);
 
@@ -124,7 +124,7 @@ class AlioCollectorTest {
 
     @Test
     void resultCode가_200이_아니면_결과_코드를_담아_실패한다() {
-        // 인증 · 한도 오류를 "0건"으로 오해하지 않게
+        // 인증 · 한도 오류를 "0건"으로 오해하지 않아야 한다
         FakeClient fake = fake(5, 5, 0);
         fake.resultCode = 401;
 
@@ -137,7 +137,7 @@ class AlioCollectorTest {
 
     @Test
     void 온통청년의_마지막_성공_수집_시각을_바꾸지_않는다() {
-        // 화면의 "정책 정보 기준 시각"과 온통청년 정규화 기준은 youth 의 마지막 성공 수집이다(D-029)
+        // 화면의 "정책 정보 기준 시각"과 온통청년 정규화 기준은 youth 의 마지막 성공 수집이다
         Optional<String> youthBefore = runs.lastSuccessStartedAt(Source.YOUTH);
 
         collector(fake(5, 5, 0)).collectAll();
@@ -155,6 +155,8 @@ class AlioCollectorTest {
     }
 
     /**
+     * 가짜 클라이언트를 만든다.
+     *
      * @param totalCount  API 가 알려주는 진행 중 건수
      * @param actualItems 실제로 돌려줄 건수. 이보다 뒤 페이지는 빈 목록이다
      * @param failAtPage  이 페이지에서 예외를 던진다. 0 이면 실패하지 않는다
@@ -175,7 +177,7 @@ class AlioCollectorTest {
         return n == null ? 0 : n;
     }
 
-    /** 실제 잡알리오 응답 모양(resultCode · resultMsg · totalCount · result)을 흉내 낸다 (12/5). */
+    /** 실제 잡알리오 응답 형식(resultCode · resultMsg · totalCount · result)을 흉내 낸다. */
     static class FakeClient extends DataGoKrClient {
 
         final List<Map<String, String>> requests = new ArrayList<>();

@@ -21,22 +21,24 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 로그인한 사람의 즐겨찾기 (D-031 "12/25 추가"). 모두 /api/v1/me/** 아래라 로그인이 필요하고(SecurityConfig),
- * CSRF 제외 목록에 없으므로 바꾸는 요청(PUT · DELETE · POST)은 X-CSRF-TOKEN 헤더가 있어야 한다.
+ * 로그인한 사람의 즐겨찾기 API. 모두 /api/v1/me/** 아래라 로그인이 필요하고(SecurityConfig),
+ * CSRF 예외 목록에 없으므로 변경 요청(PUT · DELETE · POST)에는 X-CSRF-TOKEN 헤더가 있어야 한다.
  *
- *  - GET    /api/v1/me/favorites                목록 (지금의 제목 · 마감일)
- *  - PUT    /api/v1/me/favorites/{policyId}     저장 (이미 있으면 그대로) → 204
- *  - DELETE /api/v1/me/favorites/{policyId}     해제 (없어도 204)
- *  - POST   /api/v1/me/favorites/merge          로그인 직후 한 번: 브라우저 목록을 합치고 전체 목록을 돌려줌
+ *  - GET    /api/v1/me/favorites                목록(현재 제목 · 마감일)
+ *  - PUT    /api/v1/me/favorites/{policyId}     저장(이미 있으면 그대로) → 204
+ *  - DELETE /api/v1/me/favorites/{policyId}     해제(없어도 204)
+ *  - POST   /api/v1/me/favorites/merge          로그인 직후 한 번: 브라우저 목록을 합치고 전체 목록을 돌려준다
  *
  * 화면은 로그인한 동안 서버 목록을 기준으로 브라우저 사본을 덮어쓴다(favorites.js).
- * 사람마다 다른 응답이라 no-store.
+ * 사람마다 응답이 다르므로 no-store 를 붙인다.
+ *
+ * 배경: docs/decisions.md D-031
  */
 @RestController
 @RequestMapping("/api/v1/me/favorites")
 public class MeFavoritesController {
 
-    /** 합칠 때 한 번에 받는 번호 수 상한. 브라우저 상한(200)보다 넉넉하게, 터무니없는 요청만 막는다 */
+    /** 합칠 때 한 번에 받는 번호 수 상한. 브라우저 상한(200)보다 넉넉하게 잡아 터무니없는 요청만 막는다. */
     static final int MERGE_LIMIT = 1000;
 
     public record ListResponse(List<FavoriteItem> items, int max, Integer added) {}

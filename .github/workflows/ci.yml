@@ -5,7 +5,7 @@ on:
     branches: [ main, 'feature/**' ]
   pull_request:
     branches: [ main ]
-  # Actions 화면의 "Run workflow" 버튼. 테스트만 돌고(배포 없음) 디스코드로 시험 알림을 보낸다 (12/18)
+  # Actions 화면의 "Run workflow" 버튼. 테스트만 돌고(배포 없음) 디스코드로 시험 알림을 보낸다
   workflow_dispatch:
 
 jobs:
@@ -134,9 +134,9 @@ jobs:
           echo "공개 URL이 50초 안에 새 버전(${GITHUB_SHA::7})으로 응답하지 않음"
           exit 1
 
-  # ---------- 배포 실패 알림 (12/18, D-026) ----------
+  # ---------- 배포 실패 알림 (D-026) ----------
   # main 에 머지했는데 build · docker · deploy 중 하나라도 실패하면 디스코드 #alerts 로 알린다.
-  # 11/28 이미지 빌드가 Maven Central 429 로 실패했을 때 GitHub 화면을 열어 봐야만 알 수 있었다 → 다른 알림과 같은 곳으로 모은다.
+  # 이미지 빌드가 Maven Central 429 로 실패했을 때 GitHub 화면을 열어 봐야만 알 수 있었다 → 다른 알림과 같은 곳으로 모은다.
   # 웹훅 주소는 GitHub Secrets 의 ALERT_WEBHOOK_URL 에만 둔다(서버 .env 와 같은 값). 없으면 알리지 않고 넘어간다.
   # "Run workflow"(workflow_dispatch)로 돌리면 실패가 없어도 시험 알림을 한 번 보낸다.
   notify:
@@ -156,7 +156,7 @@ jobs:
             echo "ALERT_WEBHOOK_URL 시크릿이 없어 알리지 않음"
             exit 0
           fi
-          # 시크릿에 다른 글자가 들어가면 curl 이 "Bad hostname" 만 남긴다(11/29). 값은 출력하지 않고 형식과 길이만 알린다
+          # 시크릿에 다른 문자가 섞이면 curl 이 "Bad hostname" 만 남긴다. 값은 출력하지 않고 형식과 길이만 알린다
           case "$WEBHOOK" in
             https://discord.com/api/webhooks/*|https://discordapp.com/api/webhooks/*) ;;
             *)

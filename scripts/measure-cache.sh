@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 매칭 결과 캐시 Before / After 측정 (12/17, D-027). 11/22 After ③ 과 같은 방법으로 운영(chajaga.com)을 잰다.
+# 매칭 결과 캐시 Before / After 측정 (D-027). 이전 After 측정과 같은 방법으로 운영(chajaga.com)을 잰다.
 #
 # 사용 (맥, 휴대폰 핫스팟 — 서버 SSH 가 필요하다):  bash scripts/measure-cache.sh before   또는   after
 #   먼저 앱 서버의 검색 요청 제한을 올려 둬야 한다(RATELIMIT_MATCH_PER_MINUTE). 1분 20번이면 측정이 429 에 막힌다.

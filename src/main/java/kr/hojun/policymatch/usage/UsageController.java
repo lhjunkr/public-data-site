@@ -17,11 +17,13 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 화면에서 일어나는 일 중 서버를 거치지 않던 두 가지를 세는 입구 (12/19, D-024).
+ * 화면에서 일어나지만 서버를 거치지 않는 두 가지 동작을 세는 API.
  *
- *  - 탭 · 칩: 화면 안에서 걸러 보여 주기만 해서 서버가 몰랐다 → 누를 때 화면이 한 줄 알려 준다.
- *  - 신청처 이동: 링크가 정부 사이트로 바로 가서 서버가 몰랐다 → /go/{id} 를 거쳐 가게 한다.
+ *  - 탭 · 칩: 화면 안에서 걸러 보여 주기만 하므로 서버가 알 수 없다 → 누를 때 화면이 알려 준다.
+ *  - 신청처 이동: 링크가 정부 사이트로 바로 가므로 서버가 알 수 없다 → /go/{id} 를 거쳐 가게 한다.
  * 검색은 원래 서버(POST /api/v1/policies/match)를 거치므로 그쪽 컨트롤러에서 센다.
+ *
+ * 배경: docs/decisions.md D-024
  */
 @RestController
 public class UsageController {
@@ -43,8 +45,8 @@ public class UsageController {
     }
 
     /**
-     * 탭 · 칩을 누름. 화면에 있는 코드(all · 열린 탭 · 그 칩)만 받는다.
-     * 아무 글자나 세면 칸이 끝없이 늘어나고, 화면에 없는 값이 지표에 섞인다.
+     * 탭 · 칩 클릭을 센다. 화면에 있는 코드(all · 열린 탭 · 그 칩)만 받는다.
+     * 아무 글자나 세면 집계 칸이 끝없이 늘어나고, 화면에 없는 값이 지표에 섞인다.
      */
     @PostMapping("/api/v1/usage/tab")
     public ResponseEntity<Void> tab(@RequestParam("code") String code,
@@ -57,10 +59,10 @@ public class UsageController {
     }
 
     /**
-     * 신청처로 이동. 저장된 그 정책의 주소로 302 를 돌려주면서 1을 더한다.
+     * 신청처로 이동한다. 저장된 그 정책의 주소로 302 를 돌려주면서 횟수를 1 더한다.
      * to=apply(기본) → "신청하기" 주소, to=ref → "참고 링크" 주소.
      *  - 주소는 DB 에서만 가져온다(RedirectTarget). 요청이 주소를 정할 수 없다.
-     *  - 브라우저 · 중간 서버가 이 이동을 저장해 두면 다음 클릭이 서버에 오지 않아 세지 못한다 → no-store.
+     *  - 브라우저 · 중간 서버가 이 이동을 캐시하면 다음 클릭이 서버에 오지 않아 세지 못하므로 no-store 를 붙인다.
      *  - 검색엔진이 이 주소를 따라가거나 색인하지 않게 X-Robots-Tag 를 단다(화면 링크에도 rel=nofollow).
      */
     @GetMapping("/go/{id}")

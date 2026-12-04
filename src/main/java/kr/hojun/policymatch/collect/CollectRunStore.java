@@ -11,10 +11,12 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 /**
- * 수집 실행 기록(collect_run) 담당 (D-017). 출처(source)별로 기록하고 찾는다(D-029).
+ * 수집 실행 기록(collect_run)을 관리한다. 출처(source)별로 기록하고 조회한다.
  *
- * 시작할 때 RUNNING 으로 한 줄을 만들고, 끝나면 SUCCESS 또는 FAILED 로 바꾼다.
- * 앱이 수집 도중 꺼지면 RUNNING 으로 남는데, 성공이 아니므로 정규화 기준에 쓰이지 않는다.
+ * 시작할 때 RUNNING 으로 한 행을 만들고, 끝나면 SUCCESS 또는 FAILED 로 바꾼다.
+ * 수집 도중 앱이 꺼지면 RUNNING 으로 남는데, 성공이 아니므로 정규화 기준으로 쓰이지 않는다.
+ *
+ * 배경: docs/decisions.md D-017 · D-029
  */
 @Repository
 public class CollectRunStore {
@@ -32,7 +34,7 @@ public class CollectRunStore {
 
     /**
      * 실행 기록을 만들고 id 를 돌려준다.
-     * id 를 LAST_INSERT_ID() 로 따로 조회하지 않는 이유: 커넥션 풀에서 다른 커넥션을 받으면 엉뚱한 값이 나온다.
+     * id 를 LAST_INSERT_ID() 로 따로 조회하지 않는 이유: 커넥션 풀에서 다른 커넥션을 받으면 엉뚱한 값이 나오기 때문이다.
      */
     public long start(Source source, LocalDateTime startedAt) {
         KeyHolder key = new GeneratedKeyHolder();
@@ -48,13 +50,13 @@ public class CollectRunStore {
     }
 
     /**
-     * 이 출처에서 마지막으로 성공한 수집이 시작된 시각을 "yyyy-MM-dd HH:mm" 글자로 돌려준다. 성공한 수집이 없으면 비어 있다.
-     * 다른 출처의 성공은 보지 않는다(D-029).
+     * 이 출처에서 마지막으로 성공한 수집의 시작 시각을 "yyyy-MM-dd HH:mm" 문자열로 돌려준다. 성공한 수집이 없으면 빈 Optional.
+     * 다른 출처의 성공 기록은 보지 않는다.
      *
-     * 글자로 바꾸는 일을 DB(DATE_FORMAT)에서 하는 이유: DATETIME 을 자바 시각 객체(Timestamp)로 읽으면
+     * 문자열 변환을 DB(DATE_FORMAT)에서 하는 이유: DATETIME 을 자바 Timestamp 로 읽으면
      * JDBC 드라이버가 연결 시간대(serverTimezone=Asia/Seoul)와 JVM 시간대의 차이만큼 시각을 옮긴다.
-     * 서버는 JVM 도 한국 시간이라 차이가 없지만, CI 는 JVM 이 UTC 라 9시간이 밀린다(11/2 CI 실패).
-     * 저장된 값(한국 시간)을 그대로 보여 주려면 DB 에서 글자로 꺼내는 편이 확실하다.
+     * 운영 서버는 JVM 도 한국 시간이라 차이가 없지만, CI 는 JVM 이 UTC 라 9시간 밀린다(실제로 CI 가 실패했었다).
+     * 저장된 값(한국 시간)을 그대로 보여 주려면 DB 에서 문자열로 꺼내는 편이 확실하다.
      */
     public Optional<String> lastSuccessStartedAt(Source source) {
         String text = jdbc.queryForObject("""

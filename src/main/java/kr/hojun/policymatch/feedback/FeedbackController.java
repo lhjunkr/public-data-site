@@ -16,7 +16,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 화면의 "의견 보내기" 창이 부르는 API (D-024). 오류 모양은 매칭 API 와 같은 {status, error, message} */
+/**
+ * 화면의 "의견 보내기" 창이 부르는 API. 오류 응답 형식은 매칭 API 와 같은 {status, error, message} 이다.
+ *
+ * 배경: docs/decisions.md D-024
+ */
 @RestController
 @RequestMapping("/api/v1/feedback")
 public class FeedbackController {

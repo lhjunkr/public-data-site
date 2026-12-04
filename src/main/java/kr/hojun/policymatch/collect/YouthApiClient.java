@@ -16,12 +16,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 온통청년 청년정책 API 호출 담당.
+ * 온통청년 청년정책 API 호출을 맡는다.
  *
- * 두 가지를 반드시 처리한다.
- *  1) 타임아웃 — 상대 서버가 응답하지 않을 때 우리 스레드가 무한정 붙잡히지 않도록 한다.
- *  2) HTML 응답 감지 — 인증키가 틀리면 이 API 는 JSON 대신 로그인 HTML 을 HTTP 200 으로 돌려준다.
- *     그대로 파싱하면 엉뚱한 곳에서 터지므로, 본문 첫 글자가 '<' 이면 즉시 예외로 전환한다.
+ * 다음 두 가지를 반드시 처리한다.
+ *  1. 타임아웃: 상대 서버가 응답하지 않을 때 스레드가 무한정 묶이지 않게 한다.
+ *  2. HTML 응답 감지: 인증키가 틀리면 이 API 는 JSON 대신 로그인 HTML 을 HTTP 200 으로 돌려준다.
+ *     그대로 파싱하면 엉뚱한 곳에서 터지므로, 본문 첫 글자가 '<' 이면 바로 예외로 바꾼다.
  */
 @Component
 public class YouthApiClient {
@@ -29,7 +29,7 @@ public class YouthApiClient {
     private static final Logger log = LoggerFactory.getLogger(YouthApiClient.class);
     private static final int MAX_ATTEMPTS = 3;
 
-    /** 4xx 지만 이 API 가 일시 오류에도 내는 코드 (D-017, D-022). 나머지 4xx 는 바로 포기한다. */
+    /** 4xx 이지만 이 API 가 일시적인 오류에도 내는 코드. 나머지 4xx 는 바로 포기한다. */
     private static final Set<Integer> RETRYABLE_4XX = Set.of(400, 403, 429);
     private static final long RETRY_BASE_DELAY_MS = 1000;
 
@@ -91,14 +91,17 @@ public class YouthApiClient {
     }
 
     /**
+     * 실패하면 같은 페이지를 짧은 간격으로 다시 요청한다.
+     *
      * 공공 API 는 간헐적으로 5xx 나 연결 끊김을 낸다. 한 번 실패했다고 38페이지짜리 수집을
-     * 통째로 버리는 것은 낭비이므로, 같은 페이지를 짧은 간격으로 다시 시도한다.
-     * 다만 4xx 는 대개 몇 번을 다시 걸어도 결과가 같으므로 즉시 포기한다.
-     * 예외는 400 · 403 · 429 다(D-017, D-022). 이 API 는 일시적인 오류에도 400 과 403 을 준다.
-     *  - 10/30 수집: 9페이지가 400(e002 invalid param data)으로 실패. 같은 요청을 다시 보내자 200.
-     *  - 11/1 자동 갱신: 31페이지가 403(e001 invalid api key)으로 실패. 같은 키로 1~30페이지는 직전 48초 동안
-     *    성공했고 다음 날에는 39페이지 모두 성공했다.
+     * 통째로 버리는 것은 낭비라서 재시도한다. 다만 4xx 는 대개 몇 번을 보내도 결과가 같으므로 바로 포기한다.
+     * 예외는 400 · 403 · 429 다. 이 API 는 일시적인 오류에도 400 과 403 을 준다(실제 사례).
+     *  - 9페이지가 400(e002 invalid param data)으로 실패했는데, 같은 요청을 다시 보내자 200 이 왔다.
+     *  - 31페이지가 403(e001 invalid api key)으로 실패했다. 같은 키로 1~30페이지는 직전 48초 동안 성공했고,
+     *    다음 날에는 39페이지 모두 성공했다.
      * 인증키가 정말 틀린 경우에도 3번(대기 약 3초) 만에 포기하므로 손해가 작다.
+     *
+     * 배경: docs/decisions.md D-017 · D-022
      */
     private String getWithRetry(URI uri, int pageNum) {
         RuntimeException last = null;
@@ -108,7 +111,7 @@ public class YouthApiClient {
                 return restClient.get().uri(uri).retrieve().body(String.class);
 
             } catch (HttpClientErrorException e) {
-                // 4xx — 대개 재시도해도 소용없다. 단 이 API 가 일시 오류에 쓰는 400 · 403 과 429(요청 과다)는 다시 시도한다.
+                // 4xx: 대개 재시도해도 소용없다. 단 이 API 가 일시 오류에 쓰는 400 · 403 과 429(요청 과다)는 다시 시도한다
                 int code = e.getStatusCode().value();
                 if (!RETRYABLE_4XX.contains(code)) {
                     throw new YouthApiException(describe(pageNum, attempt, e), e);
@@ -116,7 +119,7 @@ public class YouthApiClient {
                 last = e;
 
             } catch (ResourceAccessException | HttpServerErrorException e) {
-                // 타임아웃 · 연결 끊김 · 5xx — 잠시 뒤 다시 시도한다.
+                // 타임아웃 · 연결 끊김 · 5xx: 잠시 뒤 다시 시도한다
                 last = e;
 
             } catch (RestClientException e) {
@@ -134,7 +137,7 @@ public class YouthApiClient {
         throw new YouthApiException(describe(pageNum, MAX_ATTEMPTS, last), last);
     }
 
-    /** 원인을 삼키지 않는다. 예외 종류와 원문 메시지를 그대로 남겨야 로그 없이도 판별된다. */
+    /** 실패 설명 문자열. 원인을 숨기지 않고 예외 종류와 원문 메시지를 그대로 남겨, 로그 없이도 원인을 알 수 있게 한다. */
     private String describe(int pageNum, int attempt, Throwable cause) {
         String type = cause == null ? "알 수 없음" : cause.getClass().getSimpleName();
         String msg = cause == null ? "" : String.valueOf(cause.getMessage());

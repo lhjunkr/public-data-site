@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 사용 지표 보기 (12/19). 다른 관리용 API 처럼 X-Admin-Token 이 있어야 한다(AdminToken).
- * 읽기 전에 메모리에 있던 값을 먼저 DB 에 쓴다 → 방금 누른 것까지 보인다(1분을 기다리지 않음).
+ * 사용 지표 조회 API. 다른 관리용 API 와 같이 X-Admin-Token 이 있어야 한다(AdminToken).
+ * 읽기 전에 메모리에 있던 값을 먼저 DB 에 쓰므로, 1분을 기다리지 않아도 방금 일어난 것까지 보인다.
  */
 @RestController
 @RequestMapping("/api/v1/admin/usage")
@@ -29,7 +29,7 @@ public class AdminUsageController {
         this.adminToken = adminToken;
     }
 
-    /** 오늘을 포함한 최근 days 일 (기본 7, 최대 90) */
+    /** 오늘을 포함한 최근 days 일(기본 7, 최대 90). */
     @GetMapping
     public UsageReport report(@RequestParam(value = "days", defaultValue = "7") int days,
                               @RequestHeader(value = "X-Admin-Token", required = false) String token) {

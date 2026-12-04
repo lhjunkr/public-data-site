@@ -16,9 +16,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Resend 키가 없을 때 (D-032). 운영 서버에 키를 넣기 전에 배포돼도 사이트는 그대로이고 구독만 꺼진다.
- * build.gradle 이 mail.resend.api-key 를 비우므로, 가짜 발송기 없이 띄우면 진짜 발송기(ResendEmailSender)가 꺼진 상태다.
+ * Resend 키가 없을 때. 운영 서버에 키를 넣기 전에 배포돼도 사이트는 그대로이고 구독만 꺼진다.
+ * build.gradle 이 mail.resend.api-key 를 비우므로, 가짜 발송기 없이 띄우면 실제 발송기(ResendEmailSender)가 꺼진 상태다.
  * 503 이 나온다 = CSRF(403)에 막히지 않고 컨트롤러까지 갔다.
+ *
+ * 배경: docs/decisions.md D-032
  */
 @SpringBootTest
 class SubscriptionDisabledTest {

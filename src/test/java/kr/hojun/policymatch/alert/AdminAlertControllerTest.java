@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 알림 시험 API (12/18). 스프링 없이 토큰 확인과 보내기만 본다. */
+/** 알림 시험 API. 스프링 없이 토큰 확인과 발송만 확인한다. */
 class AdminAlertControllerTest {
 
     private final FakeAlertSender alert = new FakeAlertSender();

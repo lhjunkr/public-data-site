@@ -15,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
  */
 class PolicyMatchServiceTest {
 
-    /** 진짜 DB 대신 쓰는 가짜 저장소. 시도 코드는 "11" 하나만 존재한다고 가정한다. */
+    /** 실제 DB 대신 쓰는 가짜 저장소. 시도 코드는 "11" 하나만 존재한다고 가정한다. */
     static class FakeRepository extends PolicyMatchRepository {
         FakeRepository() { super(null, null); }
 
@@ -66,7 +66,7 @@ class PolicyMatchServiceTest {
 
     @Test
     void 형식은_맞아도_없는_시도코드는_400() {
-        // 9/25 실측: 옛 전남 코드 46 은 조용히 0건이 나왔다 → 오류로 알려야 한다
+        // 실측: 옛 전남 코드 46 은 조용히 0건이 나왔다 → 오류로 알려야 한다
         assertBadRequest(new MatchRequest(25, "46", null, null));
     }
 

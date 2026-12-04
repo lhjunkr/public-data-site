@@ -11,10 +11,10 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** 회원 · 즐겨찾기 테스트가 함께 쓰는 준비물 (12/25) */
+/** 회원 · 즐겨찾기 테스트가 함께 쓰는 준비물. */
 final class MemberTestSupport {
 
-    /** 테스트용 카카오 등록 정보. 진짜 카카오로는 요청이 가지 않는다 */
+    /** 테스트용 카카오 등록 정보. 실제 카카오로는 요청이 가지 않는다. */
     static final ClientRegistration KAKAO = ClientRegistration.withRegistrationId("kakao")
             .clientId("test-kakao-client")
             .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
@@ -26,7 +26,7 @@ final class MemberTestSupport {
     private MemberTestSupport() {
     }
 
-    /** 카카오 회원번호 memberNo 로 로그인한 상태 (KakaoOAuth2UserService 가 만드는 것과 같은 모양) */
+    /** 카카오 회원번호 memberNo 로 로그인한 상태(KakaoOAuth2UserService 가 만드는 것과 같은 형식). */
     static RequestPostProcessor kakaoUser(String memberNo) {
         return oauth2Login()
                 .clientRegistration(KAKAO)
@@ -34,7 +34,7 @@ final class MemberTestSupport {
                         Map.<String, Object>of("id", memberNo), "id"));
     }
 
-    /** 요청 제한이 다른 테스트와 섞이지 않게 테스트마다 다른 IP */
+    /** 요청 제한이 다른 테스트와 섞이지 않게 테스트마다 다른 IP 를 쓴다. */
     static RequestPostProcessor from(String ip) {
         return request -> {
             request.setRemoteAddr(ip);
@@ -42,7 +42,7 @@ final class MemberTestSupport {
         };
     }
 
-    /** 시험용 정책 한 건 + 칩(housing.rent). 만든 정책의 id */
+    /** 시험용 정책 한 건과 칩(housing.rent)을 넣고, 만든 정책의 id 를 돌려준다. */
     static long insertPolicy(JdbcTemplate jdbc, String policyNo, String title, String endDate) {
         jdbc.update("""
                 INSERT INTO policy (policy_no, title, age_limit_yn, min_age, max_age,

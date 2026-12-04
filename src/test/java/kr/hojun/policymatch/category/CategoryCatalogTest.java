@@ -10,7 +10,7 @@ import kr.hojun.policymatch.category.CategoryProperties.Chip;
 import kr.hojun.policymatch.category.CategoryProperties.Tab;
 import org.junit.jupiter.api.Test;
 
-/** 묶음표 해석 단위 테스트 (D-018). 스프링 없이 묶음표를 직접 만들어 시험한다. */
+/** 묶음표 해석 단위 테스트. 스프링 없이 묶음표를 직접 만들어 시험한다. (D-018) */
 class CategoryCatalogTest {
 
     private final CategoryCatalog catalog = new CategoryCatalog(new CategoryProperties(List.of(
@@ -56,7 +56,7 @@ class CategoryCatalogTest {
 
     @Test
     void 모든_칩_목록에는_닫힌_탭의_칩도_설정_순서대로_있다() {
-        // 12/13: 화면 편입 전에 데이터부터 넣는 출처(잡알리오)는 닫힌 탭의 칩을 붙인다. 그 칩이 있는지 앱이 뜰 때 본다
+        // 화면에 열기 전에 데이터부터 쌓는 출처(잡알리오 등)는 닫힌 탭의 칩을 붙인다. 그 칩이 있는지 앱이 뜰 때 확인한다
         assertEquals(List.of("housing.rent", "housing.house", "education.skills", "jobs.employment"), catalog.allChipCodes());
         assertFalse(catalog.openChipCodes().contains("jobs.employment"));
     }

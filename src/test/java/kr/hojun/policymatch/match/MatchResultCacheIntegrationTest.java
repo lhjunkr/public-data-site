@@ -15,9 +15,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 진짜 DB · 스프링에서 캐시를 켠 채 (D-027 12/17).
+ * 실제 DB · 스프링에서 캐시를 켠 채로 매칭 결과 캐시를 확인한다.
  * 첫 검색 뒤 DB 의 정책을 직접 꺼도 두 번째 검색 결과에 그대로 있으면, 두 번째는 DB 를 읽지 않은 것이다.
- * 정규화 완료 알림을 보내면 비워져 세 번째 검색은 DB 의 지금 상태를 읽는다.
+ * 정규화 완료 이벤트를 보내면 캐시가 비워져 세 번째 검색은 DB 의 현재 상태를 읽는다.
+ *
+ * 배경: docs/decisions.md D-027
  */
 @SpringBootTest(properties = "match.cache.enabled=true")
 @Transactional

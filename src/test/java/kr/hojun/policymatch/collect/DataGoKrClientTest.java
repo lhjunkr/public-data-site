@@ -25,13 +25,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 공공데이터포털 공통 클라이언트 (12/9). JDK 의 작은 HTTP 서버를 띄워, 실제로 어떤 주소가 나가는지와 오류 처리를 확인한다.
+ * 공공데이터포털 공통 클라이언트. JDK 내장 HTTP 서버를 띄워 실제로 어떤 주소가 나가는지와 오류 처리를 확인한다.
  */
 @SpringBootTest
 class DataGoKrClientTest {
 
     private static final String OK_BODY = "{\"currentCount\":0,\"data\":[],\"matchCount\":0}";
-    /** 12/5 실제로 본 모양: 인증 · 기능 오류는 JSON 을 달라고 해도 HTTP 200 + XML 로 온다 */
+    /** 실제 응답 형식: 인증 · 기능 오류는 JSON 을 요청해도 HTTP 200 + XML 로 온다. */
     private static final String XML_ERROR = "<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg>"
             + "<returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg><returnReasonCode>30</returnReasonCode>"
             + "</cmmMsgHeader></OpenAPI_ServiceResponse>";
@@ -71,7 +71,7 @@ class DataGoKrClientTest {
 
     @Test
     void Encoding_키를_넣으면_호출하지_않고_알려_준다() throws IOException {
-        // 12/5: Encoding 값을 넣으면 두 번 인코딩되어 SERVICE_KEY_IS_NOT_REGISTERED
+        // Encoding 키를 넣으면 두 번 인코딩되어 SERVICE_KEY_IS_NOT_REGISTERED 가 난다
         DataGoKrClient client = client("ab%2Bc", call -> 200, OK_BODY, 0);
 
         ExternalApiException e = assertThrows(ExternalApiException.class,
@@ -143,7 +143,7 @@ class DataGoKrClientTest {
 
     @Test
     void XML만_주는_기능은_XML을_달라고_보내고_본문을_그대로_준다() throws IOException {
-        // 12/14 지방공공기관 채용: 성공 · 결과 없음 · 오류가 모두 HTTP 200 + XML 이다. 결과 코드는 수집기가 읽는다
+        // 지방공공기관 채용 API: 성공 · 결과 없음 · 오류가 모두 HTTP 200 + XML 이다. 결과 코드는 수집기가 읽는다
         String xml = "<response><header><resultCode>3</resultCode><resultMsg>NONOTEXISTDATA_ERROR</resultMsg></header></response>";
         DataGoKrClient client = client("test", call -> 200, xml, 0);
 

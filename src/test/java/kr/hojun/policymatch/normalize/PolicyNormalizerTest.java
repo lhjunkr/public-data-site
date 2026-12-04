@@ -16,15 +16,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * D-014 선정 규칙 테스트. 시험용 원본을 policy_raw 에 넣고 정규화를 실제로 돌린다.
+ * 온통청년 정규화의 선정 규칙 테스트. 시험용 원본을 policy_raw 에 넣고 정규화를 실제로 돌린다.
  *
- * - @Transactional: 테스트가 끝나면 전부 롤백된다. 로컬 DB 의 실제 데이터는 바뀌지 않는다.
- * - 수집 시각은 2099년으로 넣는다. 실제 데이터보다 항상 뒤이므로 LATEST 가 "마지막 성공 수집"이 되고,
- *   실제 원본은 선정 대상에서 빠진다(그래서 로컬 DB 에 데이터가 있어도 결과가 흔들리지 않는다).
- * - 선정 기준은 collect_run 의 마지막 SUCCESS 다(D-017). setUp 에서 LATEST 에 성공한 수집 기록을 넣는다.
- * - 이 정규화기는 온통청년(youth) 출처만 다룬다(D-029). 도우미는 모두 source = 'youth' 로 넣고 찾는다.
- * - 로컬 DB 에 실제 정책이 들어 있어도 결과가 같도록, setUp 에서 시험용(T-) 이 아닌 활성 정책을 먼저 비활성으로 둔다.
- *   그대로 두면 매 정규화가 실제 정책 수천 건을 비활성하려 해 대량 변경 감지(D-019 "12/8 추가")에 걸린다. CI 의 빈 DB 에서는 0건.
+ *  - {@code @Transactional}: 테스트가 끝나면 전부 롤백된다. 로컬 DB 의 실제 데이터는 바뀌지 않는다.
+ *  - 수집 시각은 2099년으로 넣는다. 실제 데이터보다 항상 뒤이므로 LATEST 가 "마지막 성공 수집"이 되고,
+ *    실제 원본은 선정 대상에서 빠진다(그래서 로컬 DB 에 데이터가 있어도 결과가 흔들리지 않는다).
+ *  - 선정 기준은 collect_run 의 마지막 SUCCESS 다. setUp 에서 LATEST 에 성공한 수집 기록을 넣는다.
+ *  - 이 정규화기는 온통청년(youth) 출처만 다룬다. 도우미는 모두 source = 'youth' 로 넣고 찾는다.
+ *  - 로컬 DB 에 실제 정책이 들어 있어도 결과가 같도록, setUp 에서 시험용(T-)이 아닌 활성 정책을 먼저 비활성으로 둔다.
+ *    그대로 두면 매 정규화가 실제 정책 수천 건을 비활성하려 해 대량 변경 감지에 걸린다. CI 의 빈 DB 에서는 0건.
+ *
+ * 배경: docs/decisions.md D-014 · D-016 · D-017 · D-018 · D-019 · D-027 · D-029 · D-033
  */
 @SpringBootTest
 @Transactional
@@ -57,7 +59,7 @@ class PolicyNormalizerTest {
 
     @Test
     void 승인된_정책은_분류와_상관없이_적재하고_활성으로_둔다() {
-        // D-018: 예전(D-014)에는 중분류 3개만 적재했다. 이제 분류는 화면에서 묶음표로 나눈다
+        // 예전에는 중분류 3개만 적재했다. 이제 분류는 화면에서 묶음표로 나눈다
         normalizer.normalize();
 
         assertTrue(active("T-N-IN"));
@@ -67,7 +69,7 @@ class PolicyNormalizerTest {
         assertFalse(exists("T-N-GONE"), "마지막 성공 수집 이후로 안 보인 정책은 적재하지 않는다");
     }
 
-    // ---------- 신청기간 구분 (12/20, D-033 ⑤) ----------
+    // ---------- 신청기간 구분 ----------
 
     @Test
     void 신청기간_구분_코드를_그대로_옮긴다() {
@@ -84,7 +86,7 @@ class PolicyNormalizerTest {
         assertTrue(active("T-N-IN"), "마감 코드여도 비활성하지 않는다(매칭에서도 빼지 않음)");
     }
 
-    // ---------- 분류 (D-018) ----------
+    // ---------- 분류 ----------
 
     @Test
     void 중분류를_묶음표의_칩으로_연결한다() {
@@ -108,7 +110,7 @@ class PolicyNormalizerTest {
 
     @Test
     void 원_단위_소득_금액은_만원으로_바꿔_저장한다() {
-        // 10/30 측정: 상한 5,000(만원)과 43,056,240(원)이 섞여 있었다 (D-016)
+        // 실측: 상한 5,000(만원)과 43,056,240(원)이 섞여 있었다
         jdbc.update("UPDATE policy_raw SET raw_json = JSON_SET(raw_json, '$.earnCndSeCd', '0043002', "
                 + "'$.earnMinAmt', '0', '$.earnMaxAmt', '43056240') WHERE policy_no = 'T-N-IN'");
         jdbc.update("UPDATE policy_raw SET raw_json = JSON_SET(raw_json, '$.earnCndSeCd', '0043002', "
@@ -166,13 +168,13 @@ class PolicyNormalizerTest {
         assertEquals(id, idOf("T-N-IN"));
     }
 
-    // ---------- 지역 (D-027) ----------
+    // ---------- 지역 ----------
 
     @Test
     void 지역_코드를_시도로_줄여_한_번씩_저장한다() {
         normalizer.normalize();
 
-        // setUp 의 지역은 99001,99002 — 같은 시도 두 코드가 "99" 한 행이 된다
+        // setUp 의 지역은 99001,99002. 같은 시도의 두 코드가 "99" 한 행이 된다
         assertEquals(List.of("99"), sidos("T-N-IN"));
     }
 
@@ -208,7 +210,7 @@ class PolicyNormalizerTest {
         assertTrue(active("T-N-IN"), "멈췄으므로 기존 활성 정책은 그대로");
     }
 
-    // ---------- 대량 변경 감지 (D-019 "12/8 추가") ----------
+    // ---------- 대량 변경 감지 ----------
 
     @Test
     void 비활성이_상한을_넘으면_반영하지_않고_멈춘다() {
@@ -263,7 +265,7 @@ class PolicyNormalizerTest {
 
     @Test
     void 마감일이_지난_정책은_한꺼번에_빠져도_상한에_세지_않는다() {
-        // 12/16: 마감일이 지나 원본에서 빠진 것은 정상이다. 마감 전에 사라진 것만 상한에 센다(D-019 "12/16 추가")
+        // 마감일이 지나 원본에서 빠진 것은 정상이다. 마감 전에 사라진 것만 상한에 센다
         activeMissingFromRaw(MassDeactivationGuard.MIN_LIMIT + 1, dbToday().minusDays(1));
 
         NormalizeResult result = normalizer.normalize();
@@ -282,11 +284,11 @@ class PolicyNormalizerTest {
         assertEquals(51, e.toDeactivate());
     }
 
-    // ---------- 수집 기록 기준 (D-017) ----------
+    // ---------- 수집 기록 기준 ----------
 
     @Test
     void 실패한_수집이_있어도_마지막_성공_수집_기준으로_고른다() {
-        // 10/30 사고 재현: 성공 수집 뒤에 앞부분만 갱신하고 실패한 수집이 있다.
+        // 실제 사고 재현: 성공 수집 뒤에 앞부분만 갱신하고 실패한 수집이 있다.
         // 예전 기준(가장 최근 fetched_at)이었다면 T-N-IN 만 선정되고 나머지는 모두 비활성됐다.
         normalizer.normalize();
         run(FAILED_AT, "FAILED");
@@ -309,7 +311,7 @@ class PolicyNormalizerTest {
         assertTrue(active("T-N-IN"), "멈췄으므로 기존 활성 정책은 그대로");
     }
 
-    // ---------- 출처 (D-029) ----------
+    // ---------- 출처 ----------
 
     @Test
     void 다른_출처의_정책은_선정_목록에_없어도_비활성하지_않는다() {
@@ -326,7 +328,7 @@ class PolicyNormalizerTest {
     @Test
     void 다른_출처의_수집_성공은_선정_기준으로_쓰지_않는다() {
         // 온통청년 성공(LATEST)보다 뒤에 K-Startup 수집이 성공했다. 출처를 가리지 않고 "마지막 성공"을 찾으면
-        // 온통청년 원본이 모두 그보다 이전이라 0건 선정 → 정규화가 멈춘다(그대로 두었다면 매일 갱신이 실패했을 것)
+        // 온통청년 원본이 모두 그보다 이전이라 0건 선정 → 정규화가 멈춘다(그대로 두었다면 매일 갱신이 실패했을 것이다)
         run("kstartup", FAILED_AT, "SUCCESS");
 
         NormalizeResult result = normalizer.normalize();
@@ -349,11 +351,11 @@ class PolicyNormalizerTest {
                 "SELECT title FROM policy WHERE source = 'kstartup' AND policy_no = 'T-N-IN'", String.class));
     }
 
-    // ---------- 실패 격리 (D-019) ----------
+    // ---------- 실패 격리 ----------
 
     @Test
     void 값이_칸보다_긴_정책_하나는_건너뛰고_나머지는_정규화한다() {
-        // 10/30 사고: ref_url 하나가 칸보다 길어 3,763건 전체 정규화가 멈췄다
+        // 실제 사고: ref_url 하나가 칼럼 길이보다 길어 3,763건 전체 정규화가 멈췄다
         rawWithLongUrl("T-N-LONG");
 
         NormalizeResult result = normalizer.normalize();
@@ -366,7 +368,7 @@ class PolicyNormalizerTest {
 
     @Test
     void 실패가_허용치를_넘으면_전체를_되돌린다() {
-        // 많이 실패하면 개별 데이터가 아니라 구조 문제다(칸 크기, 설정 등)
+        // 많이 실패하면 개별 데이터가 아니라 구조 문제다(칼럼 크기, 설정 등)
         normalizer.normalize();
         for (int i = 0; i <= PolicyNormalizer.MIN_FAILURE_LIMIT; i++) {
             rawWithLongUrl("T-N-LONG-" + i);
@@ -378,14 +380,14 @@ class PolicyNormalizerTest {
 
     // ---------- 도우미 ----------
 
-    /** ref_url 칸(2,048자)보다 긴 참고 링크를 가진 원본 */
+    /** ref_url 칼럼(2,048자)보다 긴 참고 링크를 가진 원본. */
     private void rawWithLongUrl(String no) {
         raw(no, APPROVED, HOUSING, LATEST, null);
         jdbc.update("UPDATE policy_raw SET raw_json = JSON_SET(raw_json, '$.refUrlAddr1', ?) WHERE policy_no = ?",
                 "https://example.com/" + "a".repeat(3000), no);
     }
 
-    /** 이번 원본에는 없고 지금 활성인 온통청년 정책을 n건 만든다. 정규화가 이것들을 비활성하려 한다 */
+    /** 이번 원본에는 없고 지금 활성인 온통청년 정책을 n건 만든다. 정규화가 이것들을 비활성하려 한다. */
     private void activeMissingFromRaw(int n) {
         for (int i = 0; i < n; i++) {
             jdbc.update("INSERT INTO policy (source, policy_no, title) VALUES ('youth', ?, '이번 원본에 없는 정책')",
@@ -393,12 +395,12 @@ class PolicyNormalizerTest {
         }
     }
 
-    /** DB 기준 오늘. 상한 쿼리가 DB 의 CURDATE() 로 비교하므로 JVM 날짜가 아니라 이것을 쓴다(CI 는 UTC, 로컬은 +09:00) */
+    /** DB 기준 오늘. 상한 쿼리가 DB 의 CURDATE() 로 비교하므로 JVM 날짜가 아니라 이것을 쓴다(CI 는 UTC, 로컬은 +09:00). */
     private java.time.LocalDate dbToday() {
         return jdbc.queryForObject("SELECT CURDATE()", java.sql.Date.class).toLocalDate();
     }
 
-    /** 마감일이 있는 정책 n건이 이번 원본에 없다 */
+    /** 이번 원본에 없는, 마감일이 applyEnd 인 활성 정책 n건을 만든다. */
     private void activeMissingFromRaw(int n, java.time.LocalDate applyEnd) {
         for (int i = 0; i < n; i++) {
             jdbc.update("INSERT INTO policy (source, policy_no, title, apply_end_date) VALUES ('youth', ?, '이번 원본에 없는 정책', ?)",

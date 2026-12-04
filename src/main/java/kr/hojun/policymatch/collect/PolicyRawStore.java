@@ -8,12 +8,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * policy_raw 적재 담당.
+ * 원본 테이블(policy_raw) 적재를 맡는다.
  *
- * JPA 엔티티를 쓰지 않고 JdbcTemplate을 쓴 이유:
- *  - raw_json 은 MySQL JSON 타입이라 엔티티로 매핑하면 ddl-auto=validate 와 충돌할 여지가 있다.
- *  - 원본 보관 표는 조회·연관관계가 필요 없고 대량 삽입만 한다. ORM 이 줄 이점이 없다.
- *  - INSERT ... ON DUPLICATE KEY UPDATE 로 멱등성을 DB 한 줄에 맡길 수 있다.
+ * JPA 엔티티 대신 JdbcTemplate 을 쓰는 이유:
+ *  - raw_json 은 MySQL JSON 타입이라 엔티티로 매핑하면 ddl-auto=validate 와 충돌할 수 있다.
+ *  - 원본 보관 테이블은 조회 · 연관관계가 필요 없고 대량 삽입만 한다. ORM 이 줄 이점이 없다.
+ *  - INSERT ... ON DUPLICATE KEY UPDATE 한 문장으로 멱등성을 DB 에 맡길 수 있다.
  */
 @Repository
 public class PolicyRawStore {
@@ -34,7 +34,7 @@ public class PolicyRawStore {
 
     /**
      * 한 페이지 분량을 한 번에 적재한다. 같은 (source, policy_no) 는 덮어쓰므로 몇 번 돌려도 결과가 같다.
-     * source 는 기본값(V10 의 'youth')에 기대지 않고 항상 직접 넘긴다(D-029).
+     * source 는 칼럼 기본값('youth')에 기대지 않고 항상 직접 넘긴다.
      */
     public int upsertAll(Source source, List<RawItem> items, LocalDateTime fetchedAt) {
         if (items.isEmpty()) {
@@ -55,6 +55,6 @@ public class PolicyRawStore {
         return n == null ? 0L : n;
     }
 
-    /** 적재 단위. policy_no 와 원본 JSON 문자열 한 쌍. */
+    /** 적재 단위: policy_no 와 원본 JSON 문자열 한 쌍. */
     public record RawItem(String policyNo, String rawJson) {}
 }

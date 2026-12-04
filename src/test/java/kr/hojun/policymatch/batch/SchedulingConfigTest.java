@@ -29,7 +29,7 @@ import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 
 /**
- * 출처별 매일 갱신 예약 (12/16). 스프링을 띄우지 않고 설정 → 예약 목록 변환과 등록만 확인한다.
+ * 출처별 매일 갱신 예약. 스프링을 띄우지 않고 설정 → 예약 목록 변환과 등록만 확인한다.
  */
 class SchedulingConfigTest {
 
@@ -68,7 +68,7 @@ class SchedulingConfigTest {
 
     @Test
     void 운영_설정은_5개_출처를_서로_다른_시각에_DB_백업_전에_돌린다() throws IOException {
-        // 잠금이 하나라 같은 시각이면 뒤의 것이 건너뛴다. 의견 정리(04:30)와도 겹치지 않고, DB 백업(04:40) 전에 끝낸다
+        // 잠금이 하나라 같은 시각이면 뒤의 것이 건너뛴다. 의견 정리(04:30)와도 겹치지 않고 DB 백업(04:40) 전에 끝나야 한다
         Properties props = applicationProperties();
         List<SchedulingConfig.Planned> plan = SchedulingConfig.plan(cronsIn(props));
         int purge = new SchedulingConfig.Planned(Source.YOUTH, props.getProperty("feedback.purge-cron")).secondOfDay();
@@ -129,7 +129,7 @@ class SchedulingConfigTest {
         return crons;
     }
 
-    /** 어느 출처로 불렸는지만 적는다 */
+    /** 어느 출처로 불렸는지만 기록한다. */
     private static class RecordingBatch extends PolicyBatch {
         final List<Source> called = new ArrayList<>();
 

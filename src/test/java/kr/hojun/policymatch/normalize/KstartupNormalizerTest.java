@@ -26,11 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * K-Startup 정규화 (12/10). 실제 MySQL 에 시험 원본을 넣고 정규화 → 매칭까지 확인한 뒤 롤백한다.
+ * K-Startup 정규화. 실제 MySQL 에 시험 원본을 넣고 정규화 → 매칭까지 확인한 뒤 롤백한다.
  *
  * 시험 원본은 2099년 수집으로 넣는다. 정규화는 "마지막 성공 수집 이후"만 고르므로, 로컬 DB 의 실제 K-Startup 원본은 섞이지 않는다.
  * 로컬 DB 의 실제 K-Startup 정책은 setUp 에서 먼저 비활성으로 둔다(롤백됨). 그대로 두면 정규화가 그것을 전부 끄려다
  * 대량 비활성 상한에 걸린다(PolicyNormalizerTest 와 같은 이유).
+ *
+ * 배경: docs/decisions.md D-001 · D-029
  */
 @SpringBootTest
 @Transactional
@@ -110,7 +112,7 @@ class KstartupNormalizerTest {
 
     @Test
     void 이십오세_서울_검색에_나오고_출처가_붙고_소득은_판단불가다() {
-        // 12/10 완료 기준. 매칭 SQL 은 한 줄도 고치지 않았다(D-029 ③)
+        // 새 출처를 붙일 때 매칭 SQL 은 한 줄도 고치지 않았다
         insertRaw(announcement("T-KN-3", "전국", "만 20세 이상 ~ 만 39세 이하"), AT);
         insertRaw(announcement("T-KN-4", "부산", null), AT);
         normalizer.normalize();
@@ -148,10 +150,10 @@ class KstartupNormalizerTest {
 
     @Test
     void 온통청년_정책이_같은_공고_번호를_가리키면_싣지_않는다() {
-        // D-029 ⑤: 같은 식별자가 있을 때만 하나로 본다. 마감 전 활성 온통청년 정책의 주소에 pbancSn 이 있을 때다
+        // 같은 식별자가 있을 때만 하나로 본다. 마감 전 활성 온통청년 정책의 주소에 pbancSn 이 있을 때다
         insertYouthPolicy("T-KN-Y1", "https://www.k-startup.go.kr/web/contents/bizpbanc-ongoing.do?schM=view&pbancSn=990000001",
                 null);
-        // 마감이 지난 온통청년 정책은 화면에 안 나오므로, 그 정책 때문에 모집 중인 공고를 숨기지 않는다
+        // 마감이 지난 온통청년 정책은 화면에 나오지 않으므로, 그 정책 때문에 모집 중인 공고를 숨기지 않는다
         insertYouthPolicy("T-KN-Y2", "https://www.k-startup.go.kr/web/contents/bizpbanc-ongoing.do?schM=view&pbancSn=990000002",
                 LocalDate.now().minusDays(1));
         insertRaw(announcement("990000001", "서울", null), AT);
@@ -169,7 +171,7 @@ class KstartupNormalizerTest {
 
     @Test
     void 제목만_같은_온통청년_정책은_합치지_않는다() {
-        // 잘못 합치면 공고가 사라진다(D-001). 주소에 같은 공고 번호가 있을 때만 합친다
+        // 잘못 합치면 공고가 사라진다. 주소에 같은 공고 번호가 있을 때만 합친다
         insertYouthPolicy("T-KN-Y3", "https://www.k-startup.go.kr/main.do", null);
         jdbc.update("UPDATE policy SET title = '같은 제목 공고' WHERE source = 'youth' AND policy_no = 'T-KN-Y3'");
         Map<String, Object> raw = announcement("T-KN-8", "서울", null);
@@ -228,7 +230,7 @@ class KstartupNormalizerTest {
 
     // ---------- 도우미 ----------
 
-    /** 실제 응답에서 매칭에 쓰는 칸만 채운 공고 한 건. 마감은 30일 뒤 */
+    /** 실제 응답에서 매칭에 쓰는 필드만 채운 공고 한 건. 마감은 30일 뒤. */
     private Map<String, Object> announcement(String no, String region, String age) {
         Map<String, Object> raw = new LinkedHashMap<>();
         raw.put("pbanc_sn", no);

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 지방공공기관 로컬 확인 한 번에 (12/14): 테스트 → 앱 실행 → 지방공공기관 갱신 2회 → DB 집계 · 잡알리오 중복 측정 · 이탈 예측
+# 지방공공기관 로컬 확인 한 번에: 테스트 → 앱 실행 → 지방공공기관 갱신 2회 → DB 집계 · 잡알리오 중복 측정 · 이탈 예측
 #   → 상세 · 검색 → 앱 종료
 #
 # 사용: 리포 폴더에서  bash scripts/check-cleaneye-local.sh
 #   먼저 Docker(MySQL)가 떠 있어야 하고, 8080 에 다른 앱이 없어야 한다(앱 창의 bootRun 은 Ctrl+C 로 끈다).
 #   .env 에 DATA_GO_KR_KEY(공공데이터포털 Decoding 키)가 있어야 한다.
-#   잡알리오 중복 측정은 로컬 DB 의 잡알리오 공고와 비교한다(11/28 check-alio-local.sh 로 넣은 것).
+#   잡알리오 중복 측정은 로컬 DB 의 잡알리오 공고와 비교한다(check-alio-local.sh 로 넣은 것).
 #   결과는 화면과 build/check-cleaneye.txt 에 남는다(build/ 는 리포에 올라가지 않음).
 set -uo pipefail
 cd "$(dirname "$0")/.."

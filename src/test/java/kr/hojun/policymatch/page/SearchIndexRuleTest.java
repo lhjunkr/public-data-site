@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 /**
- * 상세 페이지 색인 범위 (D-030) — 출처 · 마감일 경계를 시험한다.
+ * 상세 페이지 색인 범위: 출처 · 마감일 경계를 시험한다. (D-030)
  */
 class SearchIndexRuleTest {
 

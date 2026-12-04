@@ -17,7 +17,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 카카오 로그인에 성공하면 회원 줄이 생기고(두 번 로그인해도 하나), 세션 유지 시간이 늘어난다 (12/25) */
+/** 카카오 로그인에 성공하면 회원 행이 생기고(두 번 로그인해도 하나), 세션 유지 시간이 늘어난다. */
 @SpringBootTest
 @Transactional
 class LoginMemberTest {

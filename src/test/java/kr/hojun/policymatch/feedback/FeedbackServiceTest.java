@@ -17,10 +17,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 의견 입력 검증 · 동의 · 도배 방지 (D-024) · 알림 (D-026). DB 없이 가짜 저장소 · 가짜 알림으로 규칙만 본다. */
+/** 의견 입력 검증 · 동의 · 도배 방지 · 알림. DB 없이 가짜 저장소 · 가짜 알림으로 규칙만 확인한다. (D-024 · D-026) */
 class FeedbackServiceTest {
 
-    /** 진짜 DB 대신 받은 것만 기억하는 저장소 */
+    /** 실제 DB 대신 받은 것만 기억하는 저장소. */
     static class FakeStore extends FeedbackStore {
         final List<String[]> saved = new ArrayList<>();
         int today = 0;
@@ -31,7 +31,7 @@ class FeedbackServiceTest {
         @Override public int countToday() { return today; }
     }
 
-    /** 손으로 앞으로 돌릴 수 있는 시계 */
+    /** 테스트에서 직접 앞으로 돌릴 수 있는 시계. */
     static class MovableClock extends Clock {
         Instant now = Instant.parse("2026-11-02T03:00:00Z");
         @Override public ZoneId getZone() { return ZoneOffset.UTC; }

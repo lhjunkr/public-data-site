@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# 새 데이터원 4개의 응답 원본을 표본으로 받는다 (12/5 필드 분포 측정용).
+# 새 데이터원 4개의 응답 원본을 표본으로 받는다 (필드 분포 측정용).
 # 받은 파일은 samples/ 에 두고 리포에는 올리지 않는다(.gitignore). 분석 결과만 docs/sources/*.md 에 남긴다.
 #
 # 사용: 리포 폴더에서  bash scripts/fetch-samples.sh [kstartup] [myhome] [alio] [local] [lh]
-#   소스를 적지 않으면 4개 모두. 적으면 그 소스만 다시 받는다. local-probe(요청 형식 시험) · lh(LH 공고문, 12/12 겹침 측정)는 적었을 때만 돈다.
+#   소스를 적지 않으면 4개 모두. 적으면 그 소스만 다시 받는다. local-probe(요청 형식 시험) · lh(LH 공고문, 겹침 측정)는 적었을 때만 돈다.
 #   공공데이터포털 "일반 인증키"(Decoding 값)를 물어본다. 입력은 화면 · 셸 기록에 남지 않는다.
 #   키는 curl 이 URL 인코딩한다 → Encoding 값을 넣으면 두 번 인코딩되어 SERVICE_KEY_IS_NOT_REGISTERED.
 #
-# 11/25 첫 실행 결과 전체 건수가 작아(진행 중 K-Startup 175 · 통합공고 511 · 공공임대 347 · 공공분양 71 · 잡알리오 547)
+# 첫 실행 결과 전체 건수가 작아(진행 중 K-Startup 175 · 통합공고 511 · 공공임대 347 · 공공분양 71 · 잡알리오 547)
 #   100건 표본 대신 전부 받는다. 호출 수: K-Startup 8 · 마이홈 5 · 잡알리오 6 · 지방공공기관 20 = 39번 (일일 한도 1,000~10,000 안)
 set -uo pipefail
 
@@ -100,7 +100,7 @@ fi
 
 if run local; then
 echo "== 지방공공기관 채용 (시도별)"
-# sidoCd 는 행정구역 코드가 아니라 클린아이 자체 코드: 서울 = 007001 (포털 미리보기 주소에서 확인, 11/25).
+# sidoCd 는 행정구역 코드가 아니라 클린아이 자체 코드: 서울 = 007001 (포털 미리보기 주소에서 확인).
 #   나머지 시도의 번호는 공개 명세에 없어 007001 ~ 007020 을 차례로 부르고 응답의 SIDO_CD(시도 이름)로 확인한다.
 #   미리보기 주소에 페이지 파라미터가 없어 보내지 않는다(시도별 전부가 한 번에 오는 것으로 보임 → 분석에서 확인).
 #   응답의 totalCount 는 항목이 있어도 0 이라 믿지 않는다.
@@ -117,7 +117,7 @@ mkdir -p "$OUT/lh"
 fetch "$OUT/lh/probe.json" "$LH/lhLeaseNoticeInfo1" PG_SZ=10 PAGE=1
 fetch "$OUT/lh/notice-open.json" "$LH/lhLeaseNoticeInfo1" PG_SZ=1000 PAGE=1 PAN_SS=공고중
 fetch "$OUT/lh/notice-receiving.json" "$LH/lhLeaseNoticeInfo1" PG_SZ=1000 PAGE=1 PAN_SS=접수중
-# 11/27 확인: 기간을 안 주면 '오늘부터 2개월 전'까지 게시된 공고만 온다(응답 dsSch 의 PAN_ST_DT ~ PAN_ED_DT).
+# 실측: 기간을 주지 않으면 '오늘부터 2개월 전'까지 게시된 공고만 온다(응답 dsSch 의 PAN_ST_DT ~ PAN_ED_DT).
 #   마이홈에는 2025년에 게시된 잔여세대 · 선착순 공고도 있어 게시일 2023-01-01 부터 넓혀 다시 받는다.
 WIDE_FROM=20230101
 TODAY=$(date +%Y%m%d)

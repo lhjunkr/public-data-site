@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** K-Startup 대상 연령 3구간 → 나이 범위 (12/10). 값은 12/5 실측 175건에 나온 글 그대로다. */
+/** K-Startup 대상 연령 3구간 → 나이 범위. 값은 실측 175건에 나온 문구 그대로다. */
 class KstartupAgeTest {
 
     private static final String UNDER_20 = "만 20세 미만";
@@ -51,7 +51,7 @@ class KstartupAgeTest {
 
     @Test
     void 가운데가_빈_두_구간은_나이_무관으로_넓힌다() {
-        // 범위 하나로 나타낼 수 없다. 빼는 것보다 넓게 보여 주는 편이 낫다(D-001)
+        // 범위 하나로 나타낼 수 없다. 결과에서 빼는 것보다 넓게 보여 주는 편이 낫다
         KstartupAge age = KstartupAge.parse(UNDER_20 + "," + FROM_40);
 
         assertFalse(age.limited());

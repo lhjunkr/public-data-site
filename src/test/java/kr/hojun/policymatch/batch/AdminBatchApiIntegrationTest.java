@@ -16,8 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 대량 비활성으로 멈춘 뒤 사람이 강제 반영하는 운영 경로를 HTTP 로 관통한다 (D-019 "12/8 추가").
+ * 대량 비활성으로 멈춘 뒤 사람이 강제 반영하는 운영 경로를 HTTP 로 끝까지 확인한다.
  * 관리 API → PolicyBatch → 실제 정규화 → 실제 MySQL. 끝나면 롤백된다.
+ *
+ * 배경: docs/decisions.md D-019
  */
 @SpringBootTest(properties = "admin.token=test-token")
 @Transactional
@@ -33,9 +35,9 @@ class AdminBatchApiIntegrationTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
-        // 로컬 DB 의 실제 정책은 비활성으로 두고 시험용만 남긴다 (PolicyNormalizerTest 와 같은 이유)
+        // 로컬 DB 의 실제 정책은 비활성으로 두고 시험용만 남긴다(PolicyNormalizerTest 와 같은 이유)
         jdbc.update("UPDATE policy SET active = FALSE WHERE source = 'youth' AND active = TRUE AND policy_no NOT LIKE 'T-%'");
-        // 원본에는 1건만 있고, 지금 활성인 정책 51건은 원본에 없다 → 51건 비활성 예정, 상한 50건
+        // 원본에는 1건만 있고 지금 활성인 정책 51건은 원본에 없다 → 51건 비활성 예정, 상한 50건
         jdbc.update("""
                 INSERT INTO policy_raw (source, policy_no, raw_json, fetched_at) VALUES ('youth', 'T-A-1', ?, ?)
                 """, """
@@ -77,7 +79,7 @@ class AdminBatchApiIntegrationTest {
 
     @Test
     void 모르는_출처를_수집하라고_하면_400과_가능한_값을_돌려준다() throws Exception {
-        // 12/9: /collect?source= 로 출처를 고른다. 외부 API 는 부르지 않는다
+        // /collect?source= 로 출처를 고른다. 없는 출처라 외부 API 는 부르지 않는다
         mvc.perform(post("/api/v1/admin/collect").param("source", "nope").header("X-Admin-Token", "test-token"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("UNKNOWN_SOURCE"))

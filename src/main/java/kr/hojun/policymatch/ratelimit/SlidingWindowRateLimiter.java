@@ -9,11 +9,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 같은 접속 주소(IP)에서 정해진 시간(window) 안에 정해진 횟수(maxPerWindow)까지만 받는다.
- * 의견 보내기(D-024)와 정책 상세 조회(D-027)가 횟수 · 시간만 바꿔 함께 쓴다.
+ * 같은 IP 에서 정해진 시간(window) 안에 정해진 횟수(maxPerWindow)까지만 요청을 받는다(슬라이딩 윈도).
+ * 의견 보내기 · 정책 상세 · 검색 · 로그인 등이 횟수와 시간만 바꿔 함께 쓴다.
  *
  * IP 는 메모리에만 잠깐 두고 DB 에는 저장하지 않는다. 시간이 지난 기록은 다음 요청 때 지운다.
- * 앱이 한 대라 앱 안 메모리로 충분하다(D-020 과 같은 판단). 앱이 다시 뜨면 기록은 사라진다.
+ * 앱 서버가 한 대라 앱 메모리로 충분하다. 앱이 재시작되면 기록은 사라진다.
  */
 public class SlidingWindowRateLimiter {
 
@@ -28,7 +28,7 @@ public class SlidingWindowRateLimiter {
         this.clock = clock;
     }
 
-    /** 이번 요청을 받아도 되면 true (그리고 1번으로 센다), 한도를 넘었으면 false */
+    /** 이번 요청을 받아도 되면 true(이때 1회로 센다), 한도를 넘었으면 false. */
     public synchronized boolean tryAcquire(String key) {
         Instant now = clock.instant();
         Instant windowStart = now.minus(window);

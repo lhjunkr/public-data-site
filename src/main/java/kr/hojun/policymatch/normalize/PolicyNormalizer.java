@@ -24,35 +24,37 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * policy_raw 에 쌓인 원본을 정규화 표(policy / policy_region / policy_sido / policy_job / policy_category)로 옮긴다.
+ * 온통청년 원본(policy_raw)을 정규화 테이블(policy / policy_region / policy_sido / policy_job / policy_category)로 옮긴다.
  *
- * 멱등성 설계
- *  - policy 는 (source, policy_no) 가 UNIQUE 이므로 ON DUPLICATE KEY UPDATE 로 덮어쓴다(D-029).
- *  - 연결 표는 현재 값과 같게 맞춘다. 정책의 지원 지역이 줄어든 경우까지 반영하려면 추가만 해서는 안 되고,
+ * [멱등성]
+ *  - policy 는 (source, policy_no) 가 UNIQUE 이므로 ON DUPLICATE KEY UPDATE 로 덮어쓴다.
+ *  - 연결 테이블은 현재 값과 같게 맞춘다. 정책의 지원 지역이 줄어든 경우까지 반영하려면 추가만 해서는 안 되므로,
  *    달라졌으면 그 정책의 기존 연결을 비운 뒤 현재 값으로 다시 채운다. 같으면 아무것도 쓰지 않는다.
  *
- * 선정과 비활성 (D-014, D-017, D-018)
- *  - 승인된 정책은 분류와 상관없이 전부 적재하고 active = TRUE 로 둔다. 건수 상한은 없다.
+ * [선정과 비활성] (D-014 · D-017 · D-018)
+ *  - 승인된 정책은 분류와 관계없이 전부 적재하고 active = TRUE 로 둔다. 건수 상한은 없다.
  *    화면에 어느 분류로 보일지는 묶음표(CategoryCatalog)가 정하고, policy_category 에 칩 코드로 남긴다.
  *  - 기준은 마지막으로 "성공한" 수집이다. 실패한 수집은 정상 정책을 비활성하지 못한다.
- *  - 규칙에서 빠진 정책은 지우지 않고 active = FALSE 로 바꾼다. 다시 규칙에 들면 TRUE 로 돌아온다.
+ *  - 선정 규칙에서 빠진 정책은 지우지 않고 active = FALSE 로 바꾼다. 다시 규칙에 들면 TRUE 로 돌아온다.
  *
- * 출처 (D-029)
+ * [출처] (D-029)
  *  - 이 정규화기는 온통청년(youth) 원본만 읽고, youth 행만 쓰고 비활성한다. 마지막 성공 수집도 youth 의 것만 본다.
- *    다른 출처의 수집이 성공했다고 "이번 수집에서 안 보인" 온통청년 정책 4천여 건을 비활성하면 10/30 사고와 같은 일이 난다.
+ *    다른 출처의 수집 성공을 기준으로 삼으면 "이번 수집에서 안 보인" 온통청년 정책 4천여 건이 한꺼번에 비활성될 수 있다.
  *
- * 실패 격리 (D-019)
- *  - 정책 하나의 값이 칸보다 길다는 이유로 3,763건 전체가 멈췄던 일(10/30)이 있었다. 이제 그런 정책은 건너뛰고
+ * [실패 격리] (D-019)
+ *  - 정책 하나의 값이 칼럼 길이를 넘었다는 이유로 3,763건 전체가 멈춘 적이 있다. 이제 그런 정책은 건너뛰고
  *    로그와 failed 수로 남긴다. 다만 실패가 많으면(10건 또는 후보의 1% 초과) 구조 문제로 보고 전체를 되돌린다.
  *
- * 대량 변경 감지 (D-019 "12/8 추가", MassDeactivationGuard)
+ * [대량 비활성 감지] (D-019, MassDeactivationGuard)
  *  - 한 번에 비활성하려는 정책이 상한(최소 50건, 정규화 전 활성의 10%)을 넘으면 전체를 되돌리고 멈춘다.
- *    수집이 "성공"이어도 원본이 크게 줄었다면 정책이 사라진 것보다 데이터가 깨졌을 가능성이 크기 때문이다.
+ *    수집이 "성공"이어도 원본이 크게 줄었다면 정책이 사라졌다기보다 데이터가 깨졌을 가능성이 크기 때문이다.
  *  - 사람이 확인한 뒤에는 normalizeAllowingMassDeactivation() 으로 상한 없이 반영한다(관리 API 의 force=true).
  *
- * 쓰기량 (D-018): 대상이 742건에서 3,763건으로 늘어 매일 도는 배치의 쓰기를 줄였다.
+ * [쓰기량 줄이기] 대상이 742건에서 3,763건으로 늘어 매일 도는 배치의 쓰기를 줄였다.
  *  - 지역 코드 마스터(region)는 이미 있는 코드를 처음에 한 번 읽어 두고 새 코드만 넣는다.
- *  - 연결 표는 여러 행을 한 문장(INSERT ... VALUES (..), (..))으로 넣고, 값이 같으면 건너뛴다.
+ *  - 연결 테이블은 여러 행을 한 문장(INSERT ... VALUES (..), (..))으로 넣고, 값이 같으면 건너뛴다.
+ *
+ * [소득 단위] 소득 금액은 만원 단위로 통일한다(D-016, toManwon).
  */
 @Service
 public class PolicyNormalizer implements SourceNormalizer {
@@ -63,12 +65,12 @@ public class PolicyNormalizer implements SourceNormalizer {
     private static final Pattern PERIOD = Pattern.compile("(\\d{8})\\s*~\\s*(\\d{8})");
 
     /**
-     * D-016: 이 값 이상인 소득 금액은 원 단위로 보고 만원으로 바꾼다.
+     * 이 값 이상인 소득 금액은 원 단위로 보고 만원으로 바꾼다.
      * 만원 단위로 10만(= 10억 원)이 넘는 청년 소득 기준은 없고, 원 단위로 10만 원 이하인 연소득 기준도 없다.
      */
     static final long WON_THRESHOLD = 100_000L;
 
-    /** D-019: 정책 단위 실패를 이만큼(또는 후보의 1%)까지는 건너뛰고, 넘으면 전체를 되돌린다. */
+    /** 실패 허용 한도: 정책 단위 실패를 이만큼(또는 후보의 1%)까지는 건너뛰고, 넘으면 전체를 되돌린다. */
     static final int MIN_FAILURE_LIMIT = 10;
 
     private static final Source SOURCE = Source.YOUTH;
@@ -102,14 +104,16 @@ public class PolicyNormalizer implements SourceNormalizer {
 
     /**
      * 이번에 선정되지 않은 정책을 비활성으로 바꾼다. {@code ?} 자리는 실행할 때 선정된 정책 수만큼 채운다.
-     * 같은 출처의 행만 본다(D-029). 다른 출처의 정책은 이 정규화의 선정 목록에 없어도 건드리지 않는다.
-     * 이미 비활성인 행은 건드리지 않는다(active = TRUE 조건). 바뀐 것이 없는 행의 updated_at 을 지키기 위해서다.
+     * 같은 출처의 행만 본다. 다른 출처의 정책은 이 정규화의 선정 목록에 없어도 건드리지 않는다.
+     * 이미 비활성인 행도 건드리지 않는다(active = TRUE 조건). 바뀐 것이 없는 행의 updated_at 을 지키기 위해서다.
      */
     private static final String DEACTIVATE_OTHERS =
             "UPDATE policy SET active = FALSE WHERE source = ? AND active = TRUE AND policy_no NOT IN (%s)";
 
-    /** DEACTIVATE_OTHERS 가 바꿀 행 수. 조건이 같아야 하므로 WHERE 를 그대로 쓴다. 바꾸기 전에 상한을 확인하는 데 쓴다. */
-    /** 비활성될 정책 중 마감 전인 것(마감일이 없거나 오늘 이후)만 센다. 마감일이 지나 빠진 것은 정상이다(D-019 "12/16 추가") */
+    /**
+     * DEACTIVATE_OTHERS 가 비활성으로 바꿀 행 중 마감 전인 것(마감일이 없거나 오늘 이후)의 수.
+     * 반영하기 전에 대량 비활성 상한을 확인하는 데 쓴다. 마감일이 지나 빠진 것은 정상이므로 세지 않는다.
+     */
     private static final String COUNT_TO_DEACTIVATE =
             "SELECT COUNT(*) FROM policy WHERE source = ? AND active = TRUE"
                     + " AND (apply_end_date IS NULL OR apply_end_date >= CURDATE()) AND policy_no NOT IN (%s)";
@@ -140,11 +144,11 @@ public class PolicyNormalizer implements SourceNormalizer {
     }
 
     /**
-     * 대량 비활성 상한을 보지 않고 반영한다. 상한에 걸려 멈춘 뒤, 사람이 원본 사이트에서 정책이 실제로 사라진 것을
+     * 대량 비활성 상한을 무시하고 반영한다. 상한에 걸려 멈춘 뒤, 사람이 원본 사이트에서 정책이 실제로 사라진 것을
      * 확인했을 때만 관리 API(force=true)로 부른다. 매일 자동 갱신은 이 메서드를 부르지 않는다.
      *
      * normalize() 안에서 run(true) 로 부르지 않고 따로 둔 이유: 같은 객체 안의 호출은 스프링 프록시를 거치지 않아
-     * 트랜잭션 설정(@Transactional)이 적용되지 않는다. 그래서 바깥에서 부르는 두 메서드에 모두 붙인다.
+     * 트랜잭션 설정(@Transactional)이 적용되지 않는다. 그래서 외부에서 부르는 두 메서드 모두에 붙인다.
      */
     @Override
     @Transactional
@@ -173,8 +177,8 @@ public class PolicyNormalizer implements SourceNormalizer {
                 continue;
             }
 
-            // D-019: 정책 하나가 실패해도 나머지는 계속한다. MySQL 은 실패한 문장 하나만 되돌리고 트랜잭션은 이어 간다.
-            // 실패한 정책은 selectedNos 에 넣지 않으므로 아래 비활성 처리로 결과에서 빠진다.
+            // 정책 하나가 실패해도 나머지는 계속한다. MySQL 은 실패한 문장 하나만 되돌리고 트랜잭션은 이어 간다.
+            // 실패한 정책은 selectedNos 에 넣지 않으므로 아래 비활성 처리로 결과에서 빠진다
             int[] links;
             Set<String> chips;
             try {
@@ -191,8 +195,8 @@ public class PolicyNormalizer implements SourceNormalizer {
                         syncLinks("policy_job", "job_code", policyId, split(text(n, "jobCd"))),
                         syncLinks("policy_category", "category_code", policyId, chips) };
 
-                // D-027: 매칭은 시도 단위로만 지역을 본다. policy_region 과 같은 처리 안에서 시도로 줄여 함께 맞춘다.
-                // 둘 중 하나가 실패하면 이 정책은 실패 목록에 들어가 비활성이 되므로, 어긋난 채로 결과에 나오지 않는다.
+                // 매칭은 시도 단위로만 지역을 본다. policy_region 과 같은 처리 안에서 시도 단위로 줄여 policy_sido 도 함께 맞춘다.
+                // 둘 중 하나가 실패하면 이 정책은 실패 목록에 들어가 비활성이 되므로, 둘이 어긋난 채로 결과에 나오지 않는다
                 Set<String> sidos = new HashSet<>();
                 for (String code : regionCodes) {
                     sidos.add(sidoOf(code));
@@ -214,19 +218,19 @@ public class PolicyNormalizer implements SourceNormalizer {
             }
         }
 
-        // 실패가 많으면 개별 데이터 문제가 아니라 구조 문제(칸 크기, 설정, DB 상태)다. 전체를 되돌려 이전 상태를 지킨다.
+        // 실패가 많으면 개별 데이터 문제가 아니라 구조 문제(칼럼 크기, 설정, DB 상태)다. 전체를 되돌려 이전 상태를 지킨다
         int maxFailures = Math.max(MIN_FAILURE_LIMIT, rawRows.size() / 100);
         if (failedNos.size() > maxFailures) {
             throw new IllegalStateException("정규화 실패가 " + failedNos.size() + "건으로 허용치(" + maxFailures
                     + "건)를 넘어 전체를 되돌립니다. 처음 실패한 정책: " + failedNos.get(0));
         }
 
-        // 선정이 0건인데 그대로 진행하면 모든 정책이 비활성이 된다. 성공한 수집이 없거나 데이터가 깨진 상황으로 보고 멈춘다.
+        // 선정이 0건인데 그대로 진행하면 모든 정책이 비활성이 된다. 성공한 수집이 없거나 데이터가 깨진 상황으로 보고 멈춘다
         if (selectedNos.isEmpty()) {
             throw new IllegalStateException("선정된 정책이 0건이라 비활성 처리를 하지 않고 중단합니다. "
                     + "성공한 수집(collect_run 의 SUCCESS)이 있는지, policy_raw 가 비어 있지 않은지 확인하십시오.");
         }
-        // D-019 "12/8 추가": 바꾸기 전에 몇 건이 꺼질지 세고, 상한을 넘으면 바꾸지 않고 멈춘다(트랜잭션 전체가 되돌려짐)
+        // 반영하기 전에 몇 건이 비활성될지 세고, 상한을 넘으면 멈춘다(예외로 트랜잭션 전체가 되돌려진다)
         int toDeactivate = countToDeactivate(selectedNos);
         if (allowMassDeactivation) {
             if (toDeactivate > MassDeactivationGuard.limitFor(activeBefore)) {
@@ -239,7 +243,7 @@ public class PolicyNormalizer implements SourceNormalizer {
         int deactivated = deactivateOthers(selectedNos);
 
         if (!unmappedMediums.isEmpty()) {
-            // 새 분류가 생겼다는 신호다. 묶음표(application.yml 의 category.tabs)에 넣어야 화면에 나온다.
+            // 새 분류가 생겼다는 신호다. 묶음표(application.yml 의 category.tabs)에 넣어야 화면에 나온다
             log.warn("묶음표에 없는 중분류 {}개: {}", unmappedMediums.size(), unmappedMediums);
         }
         log.info("정규화 완료 — policy={} region={} job={} category={} uncategorized={} skipped={} failed={} deactivated={} ({}ms)",
@@ -250,15 +254,15 @@ public class PolicyNormalizer implements SourceNormalizer {
     }
 
     /**
-     * 선정 규칙: 승인됨(D-007) + 마지막으로 성공한 수집 이후 확인됨(D-017). 분류와 건수는 따지지 않는다(D-018).
+     * 선정 규칙: 승인됨 + 마지막으로 성공한 수집 이후 확인됨. 분류와 건수는 따지지 않는다.
      *
      *  - 한 번 수집할 때 모든 행에 같은 시각(수집 시작 시각)이 들어간다. 그래서 fetched_at 이
      *    마지막 성공 수집의 시작 시각보다 이전인 행은 그 뒤로 한 번도 보이지 않은 정책, 즉 API 에서 사라진 정책이다.
      *  - "같다(=)"가 아니라 "이후(>=)"로 비교한다. 성공 수집 뒤에 실패한 수집이 있어도, 거기서 갱신된 정책은
      *    존재가 확인된 것이고, 갱신되지 못한 정책도 성공 수집 때의 값으로 남아 함께 선정된다.
      *  - 성공한 수집이 없으면 MAX 가 NULL 이라 아무것도 선정되지 않고, normalize() 가 0건으로 멈춘다.
-     *  - 마감 여부는 여기서 보지 않는다. 매칭할 때 거른다(D-008).
-     *  - 원본도, 마지막 성공 수집도 같은 출처(youth)의 것만 본다(D-029).
+     *  - 마감 여부는 여기서 보지 않는다. 매칭할 때 거른다.
+     *  - 원본도, 마지막 성공 수집도 같은 출처(youth)의 것만 본다.
      */
     private List<String> selectCandidates() {
         return jdbc.queryForList("""
@@ -283,7 +287,7 @@ public class PolicyNormalizer implements SourceNormalizer {
         return n == null ? 0 : n;
     }
 
-    /** 이 출처의 지금 활성 정책 수. */
+    /** 이 출처의 현재 활성 정책 수. */
     private int countActive() {
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM policy WHERE source = ? AND active = TRUE",
                 Integer.class, SOURCE.code());
@@ -294,7 +298,7 @@ public class PolicyNormalizer implements SourceNormalizer {
         return String.join(",", Collections.nCopies(values.size(), "?"));
     }
 
-    /** SQL 인자: 출처 코드 다음에 정책 번호들. NOT IN 자리의 값도 모두 파라미터로 넘긴다(문자열에 이어 붙이는 것은 ? 뿐). */
+    /** SQL 인자 배열: 출처 코드 다음에 정책 번호들. NOT IN 자리의 값도 모두 파라미터로 넘긴다(문자열로 이어 붙이는 것은 ? 뿐이다). */
     private static Object[] sourceAnd(List<String> selectedNos) {
         List<Object> args = new ArrayList<>(selectedNos.size() + 1);
         args.add(SOURCE.code());
@@ -335,7 +339,7 @@ public class PolicyNormalizer implements SourceNormalizer {
                 periodText,
                 start,
                 end,
-                text(n, "aplyPrdSeCd"),   // 12/20 (D-033): 상시 0057002 · 마감 0057003 이면 aplyYmd 가 비어 있다
+                text(n, "aplyPrdSeCd"),   // 신청기간 구분. 상시 0057002 · 마감 0057003 이면 aplyYmd 가 비어 있다
                 text(n, "aplyUrlAddr"),
                 text(n, "refUrlAddr1"),
                 text(n, "sprvsnInstCdNm"),
@@ -343,13 +347,13 @@ public class PolicyNormalizer implements SourceNormalizer {
     }
 
     private long policyIdOf(String policyNo) {
-        // 유니크 키가 (source, policy_no) 라서 source 를 함께 줘야 인덱스로 바로 찾는다. policy_no 만 주면 표 전체를 훑는다.
+        // 유니크 키가 (source, policy_no) 라서 source 를 함께 줘야 인덱스로 바로 찾는다. policy_no 만 주면 테이블 전체를 훑는다
         return jdbc.queryForObject("SELECT id FROM policy WHERE source = ? AND policy_no = ?", Long.class,
                 SOURCE.code(), policyNo);
     }
 
     /**
-     * policy_region 은 region 표를 참조한다. 아직 지역 코드 마스터가 없으므로,
+     * policy_region 은 region 테이블을 참조한다. 아직 지역 코드 마스터가 없으므로,
      * 처음 만나는 코드는 그 자리에서 만들어 둔다(정식 지역명 채우기는 별도 과제).
      * 이미 있는 코드는 normalize() 시작 때 읽어 둔 knownRegions 로 걸러 다시 넣지 않는다.
      */
@@ -364,8 +368,8 @@ public class PolicyNormalizer implements SourceNormalizer {
     }
 
     /**
-     * 한 정책의 연결 표(policy_region / policy_sido / policy_job / policy_category)를 values 와 같게 맞추고 연결 수를 돌려준다.
-     * 이미 같으면 아무것도 쓰지 않는다. table · column 은 이 클래스 안의 상수만 넘긴다(사용자 입력이 아니다).
+     * 한 정책의 연결 테이블(policy_region / policy_sido / policy_job / policy_category)을 values 와 같게 맞추고 연결 수를 돌려준다.
+     * 이미 같으면 아무것도 쓰지 않는다. table · column 에는 이 클래스 안의 상수만 넘긴다(사용자 입력이 아니다).
      */
     private int syncLinks(String table, String column, long policyId, Set<String> values) {
         List<String> current = jdbc.queryForList(
@@ -391,7 +395,7 @@ public class PolicyNormalizer implements SourceNormalizer {
         jdbc.update(sql, args.toArray());
     }
 
-    /** 시도 = 지역 코드 앞 두 자리. region.sido 와 policy_sido 가 같은 규칙을 쓰도록 한 곳에 둔다(D-027). */
+    /** 시도 코드 = 지역 코드 앞 두 자리. region.sido 와 policy_sido 가 같은 규칙을 쓰도록 한 곳에 둔다. */
     static String sidoOf(String regionCode) {
         return regionCode.length() >= 2 ? regionCode.substring(0, 2) : regionCode;
     }
@@ -445,8 +449,8 @@ public class PolicyNormalizer implements SourceNormalizer {
     }
 
     /**
-     * D-016: 소득 금액을 만원 단위로 통일한다. 원 단위로 들어온 값(WON_THRESHOLD 이상)만 바꾼다.
-     * 나눌 때는 올린다 — 상한 기준이므로 경계에서 결과를 좁히지 않기 위해서다. 예: 43,056,240원 → 4,306만원.
+     * 소득 금액을 만원 단위로 통일한다. 원 단위로 들어온 값(WON_THRESHOLD 이상)만 바꾼다.
+     * 나눌 때는 올림한다. 상한 기준이므로 경계에서 결과를 좁히지 않기 위해서다. 예: 43,056,240원 → 4,306만원.
      */
     static Long toManwon(Long amount) {
         if (amount == null || amount < WON_THRESHOLD) {

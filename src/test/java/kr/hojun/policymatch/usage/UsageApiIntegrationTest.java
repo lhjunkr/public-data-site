@@ -21,8 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 사용 지표 통합 테스트 (12/19): HTTP 요청 → 메모리에서 세기 → flush → usage_daily 의 하루 합계까지 관통한다.
- * 예약 저장(1분)은 build.gradle 에서 꺼 두고 flush() 를 직접 부른다. 쓰기가 이 테스트 트랜잭션 안에서 일어나 끝나면 취소된다.
+ * 사용 지표 통합 테스트: HTTP 요청 → 메모리에서 세기 → flush → usage_daily 의 하루 합계까지 확인한다.
+ * 예약 저장(1분)은 build.gradle 에서 꺼 두고 flush() 를 직접 부른다. 쓰기가 이 테스트 트랜잭션 안에서 일어나므로 끝나면 롤백된다.
  */
 @SpringBootTest(properties = "admin.token=test-token")
 @Transactional
@@ -43,7 +43,7 @@ class UsageApiIntegrationTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
-        // 다른 테스트가 메모리에 남긴 값을 먼저 비운다(이 트랜잭션 안에서 써지고 끝나면 취소된다). 그 뒤 표를 비운다
+        // 다른 테스트가 메모리에 남긴 값을 먼저 비운다(이 트랜잭션 안에서 써지고 끝나면 롤백된다). 그 뒤 테이블을 비운다
         counter.flush();
         jdbc.update("DELETE FROM usage_daily");
 

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-/** 시도 이름 → 시도 코드 (D-029 ⑥, 12/10). 실제 설정(application.yml)을 읽어 확인한다. */
+/** 시도 이름 → 시도 코드 변환. 실제 설정(application.yml)을 읽어 확인한다. (D-029) */
 @SpringBootTest
 class SidoNamesTest {
 
@@ -20,7 +20,7 @@ class SidoNamesTest {
     void 약칭과_정식_이름과_통합_전_이름이_같은_코드가_된다() {
         assertEquals(Set.of("11"), sidoNames.codesOf("서울"));
         assertEquals(Set.of("11"), sidoNames.codesOf("서울특별시"));
-        // K-Startup 은 "전남광주", 마이홈은 정식 이름, 잡알리오는 통합 전 이름을 쓴다 (12/5)
+        // K-Startup 은 "전남광주", 마이홈은 정식 이름, 잡알리오는 통합 전 이름을 쓴다(실측)
         assertEquals(Set.of("12"), sidoNames.codesOf("전남광주"));
         assertEquals(Set.of("12"), sidoNames.codesOf("전남광주통합특별시"));
         assertEquals(Set.of("12"), sidoNames.codesOf("광주"));

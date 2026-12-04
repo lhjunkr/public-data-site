@@ -16,9 +16,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**
- * 실제 톰캣을 띄워 Set-Cookie 헤더를 직접 본다 (D-031).
+ * 실제 톰캣을 띄워 Set-Cookie 헤더를 직접 확인한다.
  * MockMvc 는 세션을 만들어도 Set-Cookie 를 쓰지 않으므로, 쿠키가 정말 없는지 · 쿠키 속성(HttpOnly · SameSite · Secure)은
- * 여기서만 확인할 수 있다. X-Forwarded-For · X-Forwarded-Proto 로 Caddy 뒤의 요청을 흉내 낸다(D-025).
+ * 여기서만 확인할 수 있다. X-Forwarded-For · X-Forwarded-Proto 헤더로 Caddy 뒤의 요청을 흉내 낸다.
+ *
+ * 배경: docs/decisions.md D-025 · D-031
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SessionCookieTest {
@@ -26,7 +28,7 @@ class SessionCookieTest {
     @Value("${local.server.port}")
     int port;
 
-    /** 리다이렉트를 따라가지 않는다(HttpClient 기본값) — 302 응답의 헤더를 그대로 본다 */
+    /** 리다이렉트를 따라가지 않는다(HttpClient 기본값). 302 응답의 헤더를 그대로 확인한다. */
     private final HttpClient client = HttpClient.newHttpClient();
 
     private HttpRequest.Builder request(String path, String userIp) {
@@ -45,8 +47,8 @@ class SessionCookieTest {
             assertTrue(r.headers().allValues("Set-Cookie").isEmpty(), path + " → " + r.headers().allValues("Set-Cookie"));
         }
         // 검색 POST 도 CSRF 토큰 없이 컨트롤러까지 가고(403 이 아니라 입력 검사의 400) 쿠키를 만들지 않는다.
-        // 일부러 나이를 빼서 보낸다: 맞는 조건으로 보내면 결과가 DB 의 시도 데이터에 따라 달라진다
-        // (12/2 CI: 빈 DB 에서는 시도 '11' 이 없어 200 이 아니었다 — 맥 DB 에는 수집한 데이터가 있어 통과했었다).
+        // 일부러 나이를 빼고 보낸다. 올바른 조건으로 보내면 결과가 DB 의 시도 데이터에 따라 달라지기 때문이다
+        // (CI 의 빈 DB 에서는 시도 '11' 이 없어 200 이 아니었다. 로컬 DB 에는 수집한 데이터가 있어 통과했었다).
         HttpResponse<String> match = send(request("/api/v1/policies/match", "203.0.113.31")
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("{\"sido\":\"11\"}")));
@@ -54,9 +56,9 @@ class SessionCookieTest {
         assertTrue(match.body().contains("age"), match.body());
         assertTrue(match.headers().allValues("Set-Cookie").isEmpty(), match.headers().allValues("Set-Cookie").toString());
 
-        // CSRF 검사 대상에 토큰 없이 보내도 403 만 받고 쿠키는 생기지 않는다 (12/25, SessionOnlyCsrfTokenRepository).
+        // CSRF 검사 대상에 토큰 없이 보내도 403 만 받고 쿠키는 생기지 않는다(SessionOnlyCsrfTokenRepository).
         // 기본 저장소였다면 토큰을 저장하려고 세션을 만들어 Set-Cookie 가 붙는다. 이 검사는 MockMvc 가 아니라 여기서만 한다
-        // (테스트 도구 csrf() 가 MockMvc 컨텍스트의 토큰 저장소를 바꿔 끼우기 때문, SecurityRulesTest 주석).
+        // (테스트 도구 csrf() 가 MockMvc 컨텍스트의 토큰 저장소를 바꿔 끼우기 때문이다. SecurityRulesTest 주석 참고).
         List<HttpRequest.Builder> unsafe = List.of(
                 request("/logout", "203.0.113.31").POST(HttpRequest.BodyPublishers.noBody()),
                 request("/api/v1/me", "203.0.113.31").DELETE(),

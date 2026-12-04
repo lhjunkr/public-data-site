@@ -3,8 +3,8 @@ package kr.hojun.policymatch.normalize;
 import kr.hojun.policymatch.collect.Source;
 
 /**
- * 정규화가 비활성하려는 정책이 상한을 넘어 반영을 멈췄다 (D-019 "12/8 추가", {@link MassDeactivationGuard}).
- * 정규화의 트랜잭션 안에서 던지므로 이번 정규화의 모든 변경이 되돌려지고, 화면은 마지막 반영 데이터를 그대로 보여 준다.
+ * 정규화가 비활성하려는 정책 수가 상한을 넘어 반영을 멈췄다({@link MassDeactivationGuard}).
+ * 정규화 트랜잭션 안에서 던지므로 이번 정규화의 모든 변경이 되돌려지고, 화면은 마지막으로 반영된 데이터를 그대로 보여 준다.
  */
 public class MassDeactivationException extends RuntimeException {
 

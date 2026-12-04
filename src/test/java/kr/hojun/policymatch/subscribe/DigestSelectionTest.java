@@ -9,7 +9,7 @@ import kr.hojun.policymatch.match.IncomeStatus;
 import kr.hojun.policymatch.match.MatchedPolicy;
 import org.junit.jupiter.api.Test;
 
-/** 주간 요약의 두 묶음을 고르는 규칙 (D-032 "12/27 추가"). 스프링 없이 본다 */
+/** 주간 요약의 두 묶음을 고르는 규칙. 스프링 없이 확인한다. (D-032) */
 class DigestSelectionTest {
 
     static final LocalDate TODAY = LocalDate.of(2026, 12, 27);

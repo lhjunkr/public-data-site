@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 정렬 · 배지 운영 확인 (12/20, D-033). 머지 → CD 배포가 끝난 뒤 한 번 실행한다.
+# 정렬 · 배지 운영 확인 (D-033). 머지 → CD 배포가 끝난 뒤 한 번 실행한다.
 #   1. 앱 상태(버전) · Flyway V12   2. 온통청년 정규화 1번 — V12 apply_period_cd 를 채운다(04:10 자동 갱신을 기다리지 않음, 멱등)
 #   3. DB 서버에서 apply_period_cd 분포   4. https://chajaga.com 25세 · 서울 → 출처별 배지 건수
 #
 # 사용 (맥, 휴대폰 핫스팟 — 서버 SSH):  bash scripts/check-sort-server.sh   (약 2분, 대부분 정규화)
-#   4번 검색은 curl 기본 User-Agent 로 보낸다 → 사용 지표(12/19)에서 '사람 아님'으로 따로 세져 검색 수가 부풀지 않는다.
+#   4번 검색은 curl 기본 User-Agent 로 보낸다 → 사용 지표에서 '사람 아님'으로 따로 세져 검색 수가 부풀지 않는다.
 #   결과는 화면과 build/check-sort-server.txt 에 남는다.
 set -uo pipefail
 cd "$(dirname "$0")/.."

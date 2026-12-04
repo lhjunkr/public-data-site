@@ -24,8 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 회원 탈퇴 DELETE /api/v1/me (D-031 "탈퇴 시 즉시 파기", 12/25 완료 기준: 탈퇴 후 회원 데이터 0건).
- * 테스트에서는 어드민 키를 비워(build.gradle) 카카오 연결 끊기를 부르지 않는다 — 그 부분은 KakaoUnlinkClientTest 가 본다.
+ * 회원 탈퇴 DELETE /api/v1/me. 기준: 탈퇴 즉시 파기, 탈퇴 후 회원 데이터 0건.
+ * 테스트에서는 어드민 키를 비워(build.gradle) 카카오 연결 끊기를 부르지 않는다. 그 부분은 KakaoUnlinkClientTest 가 확인한다.
+ *
+ * 배경: docs/decisions.md D-031
  */
 @SpringBootTest
 @Transactional
@@ -73,8 +75,8 @@ class WithdrawalApiTest {
     @Test
     void 비로그인은_탈퇴할_수_없다() throws Exception {
         // 토큰 없이: CSRF 가 먼저 막는다(403). 토큰이 있어도 로그인이 필요하다(401).
-        // 이때 세션(쿠키)이 생기지 않는지는 실제 톰캣으로 SessionCookieTest 가 본다 — 테스트 도구 csrf() 는
-        // 한 번 쓰이면 같은 컨텍스트의 토큰 저장소를 테스트용(세션에 저장)으로 바꿔 끼우기 때문이다(12/2 발견).
+        // 이때 세션(쿠키)이 생기지 않는지는 SessionCookieTest 가 실제 톰캣으로 확인한다. 테스트 도구 csrf() 는
+        // 한 번 쓰이면 같은 컨텍스트의 토큰 저장소를 테스트용(세션에 저장)으로 바꿔 끼우기 때문이다.
         mvc.perform(delete("/api/v1/me").with(from("198.51.100.43")))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/v1/me").with(csrf()).with(from("198.51.100.43")))
@@ -83,7 +85,7 @@ class WithdrawalApiTest {
 
     @Test
     void 회원_줄이_없어도_탈퇴는_204다() throws Exception {
-        // 다른 기기에서 이미 탈퇴했거나 회원 줄을 만들기 전 — 결과는 같다(데이터 없음)
+        // 다른 기기에서 이미 탈퇴했거나 회원 행을 만들기 전. 결과는 같다(데이터 없음)
         mvc.perform(delete("/api/v1/me").session(new MockHttpSession()).with(kakaoUser("9000000003")).with(csrf())
                         .with(from("198.51.100.44")))
                 .andExpect(status().isNoContent());

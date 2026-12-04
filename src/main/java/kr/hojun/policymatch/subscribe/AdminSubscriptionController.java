@@ -10,11 +10,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 알림 구독 관리용 API (D-032 "12/27 추가"). 다른 관리용 API 처럼 X-Admin-Token 이 있어야 한다.
+ * 알림 구독 관리용 API. 다른 관리용 API 와 같이 X-Admin-Token 이 있어야 한다.
  *
- *   GET  /api/v1/admin/subscriptions                → 상태별 줄 수 {active, pending} (주소는 보여 주지 않음)
- *   POST /api/v1/admin/subscriptions/digest         → 주간 요약을 지금 한 번 돌린다(예약 실행과 같은 규칙)
- *   POST /api/v1/admin/subscriptions/digest?force=true → 7일 조건 없이 모든 구독을 본다 — 시험용. 받는 사람에게 실제로 간다
+ *   GET  /api/v1/admin/subscriptions                    → 상태별 행 수 {active, pending}(주소는 보여 주지 않는다)
+ *   POST /api/v1/admin/subscriptions/digest             → 주간 요약을 지금 한 번 실행한다(예약 실행과 같은 규칙)
+ *   POST /api/v1/admin/subscriptions/digest?force=true  → 7일 조건 없이 모든 구독을 처리한다. 시험용이지만 받는 사람에게 실제로 간다
+ *
+ * 배경: docs/decisions.md D-032
  */
 @RestController
 @RequestMapping("/api/v1/admin/subscriptions")

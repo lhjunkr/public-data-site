@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClientException;
 
 /**
- * 카카오 연결 끊기 요청 모양 (12/25). 진짜 카카오 대신 이 컴퓨터에 가짜 서버를 띄워 받은 요청을 본다.
+ * 카카오 연결 끊기 요청 형식. 실제 카카오 대신 로컬에 가짜 서버를 띄워 받은 요청을 확인한다.
  * 카카오 문서: POST /v1/user/unlink · Authorization: KakaoAK {어드민 키} · target_id_type=user_id · target_id={회원번호}
  */
 class KakaoUnlinkClientTest {

@@ -1,4 +1,4 @@
--- 지역 확인 방식 비교 (11/21 · D-027 개선 1 실험)
+-- 지역 확인 방식 비교 (D-027 개선 1 실험)
 -- [A] 지금 앱의 MATCH_SQL 과 같은 모양: region 표와 조인해 시도를 확인한다 (scripts/explain-match.sql 과 같은 SQL)
 -- [B] 쿼리 모양 바꾸기: region 표 없이 policy_region.region_code 앞 두 자리로 바로 확인한다 (LIKE '11%')
 -- [C] 쿼리 모양 바꾸기: [B] 와 같은 뜻을 범위로 쓴다 ('11' 이상 '12' 미만)
@@ -6,7 +6,7 @@
 --     policy_region.region_code 는 외래 키라 region 에 없는 코드가 없다.
 -- @age · @sido · @sido_next · @income · @job 자리는 explain-region.sh 가 글자 그대로의 값으로 바꿔 넣는다.
 --   앱(Connector/J 기본 설정)도 값을 SQL 글자에 넣어 보내므로 같은 조건이 된다.
---   11/21 첫 측정은 MySQL 변수(SET @sido = '11')로 재서 앱과 조건이 달랐다.
+--   첫 측정은 MySQL 변수(SET @sido = '11')로 재서 앱과 조건이 달랐다.
 -- 맨 윗줄 "-> ... (actual time=시작..끝 rows=건수 loops=1)" 에서 끝 값이 전체 ms, rows 가 결과 건수다.
 -- 이름표를 영어로 둔 이유: 컨테이너 안 mysql 클라이언트 기본 글자 체계가 latin1 이라 한글이 ? 로 나온다.
 
@@ -166,7 +166,7 @@ WHERE p.active = TRUE
         WHERE pj.policy_id = p.id AND pj.job_code IN ('0013010', @job) ) )
 ORDER BY p.view_count DESC, p.id;
 
--- [E] 배포된 실제 policy_sido (V9, 11/23 계획분). [A] 와 같은 데이터에서 시간 · 결과 건수를 비교한다.
+-- [E] 배포된 실제 policy_sido (V9). [A] 와 같은 데이터에서 시간 · 결과 건수를 비교한다.
 SELECT '[E] sido table (real, V9)';
 EXPLAIN ANALYZE
 SELECT p.id, p.title, p.category_large, p.category_medium,

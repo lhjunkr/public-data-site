@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
-/** 원본 글 다듬기 (12/10). 엔티티 값은 K-Startup 실측에 나온 것이다. */
+/** 원본 텍스트 다듬기. 엔티티 값은 K-Startup 실측에 나온 것이다. */
 class TextCleanerTest {
 
     @Test
@@ -21,7 +21,7 @@ class TextCleanerTest {
 
     @Test
     void 한_번만_푼다() {
-        // &amp;lt; 는 원래 "&lt;" 라는 글자다. 두 번 풀어 "<" 로 만들지 않는다
+        // &amp;lt; 는 원래 "&lt;" 라는 문자열이다. 두 번 풀어 "<" 로 만들지 않는다
         assertEquals("&lt;", TextCleaner.clean("&amp;lt;"));
     }
 
@@ -37,7 +37,7 @@ class TextCleanerTest {
 
     @Test
     void 비었으면_null() {
-        // 빈 글이 '확인 필요' 뱃지를 띄우지 않게 한다
+        // 빈 텍스트가 '확인 필요' 배지를 띄우지 않게 한다
         assertNull(TextCleaner.clean(null));
         assertNull(TextCleaner.clean(" \r\n "));
     }

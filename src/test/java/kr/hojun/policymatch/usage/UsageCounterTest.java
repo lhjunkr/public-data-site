@@ -15,14 +15,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 /**
- * 메모리에서 세고 모아서 쓰기 (12/19). DB 없이 가짜 Writer 로 본다.
+ * 메모리에서 세고 모아서 DB 에 쓰는 규칙. DB 없이 가짜 Writer 로 확인한다.
  */
 class UsageCounterTest {
 
     static final String BROWSER = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
     static final LocalDate DAY = LocalDate.of(2026, 11, 29);
 
-    /** 테스트가 시각을 옮길 수 있는 시계 (한국 시간) */
+    /** 테스트가 시각을 옮길 수 있는 시계(한국 시간). */
     static final class MutableClock extends Clock {
         Instant now;
 
@@ -46,7 +46,7 @@ class UsageCounterTest {
         }
     }
 
-    /** 받은 칸을 모아 두고, fail 이 켜져 있으면 실패한다 */
+    /** 받은 칸(집계 단위)을 모아 두고, fail 이 켜져 있으면 실패한다. */
     static final class FakeWriter implements UsageCounter.Writer {
         final List<UsageCount> written = Collections.synchronizedList(new ArrayList<>());
         volatile boolean fail;

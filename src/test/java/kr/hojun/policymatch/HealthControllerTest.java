@@ -8,10 +8,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** 상태 확인 (D-026). 스프링과 진짜 DB 없이, 정해진 대로 성공하거나 실패하는 가짜 JdbcTemplate 으로 규칙만 본다. */
+/** 상태 확인 API. 스프링과 실제 DB 없이, 정해진 대로 성공하거나 실패하는 가짜 JdbcTemplate 으로 규칙만 확인한다. (D-026) */
 class HealthControllerTest {
 
-    /** SELECT 1 에 1 을 돌려주거나(DB 정상), 연결 실패 예외를 던진다(DB 장애) */
+    /** SELECT 1 에 1 을 돌려주거나(DB 정상), 연결 실패 예외를 던진다(DB 장애). */
     private static JdbcTemplate fakeDb(boolean up) {
         return new JdbcTemplate() {
             @Override

@@ -14,7 +14,9 @@ import kr.hojun.policymatch.category.CategoryProperties.Tab;
 import org.junit.jupiter.api.Test;
 
 /**
- * 상세 페이지에 보일 값 (12/22): 마감 배지 · 미리보기 문구 · 나이 · 소득 · 분류 · 글 다듬기.
+ * 상세 페이지에 보일 값: 마감 배지 · 미리보기 문구 · 나이 · 소득 · 분류 · 글 다듬기.
+ *
+ * 배경: docs/decisions.md D-033
  */
 class PolicyPageViewTest {
 
@@ -83,7 +85,7 @@ class PolicyPageViewTest {
         assertEquals("만 39세 이하", PolicyPageView.ageText(withAge(row("kstartup", "t", null, null, List.of()), null, 39)));
         assertEquals("나이 제한 없음", PolicyPageView.ageText(withAge(row("youth", "t", null, null, List.of()), 0, 0)));
         assertTrue(PolicyPageView.ageText(withAge(row("youth", "t", null, null, List.of()), 40, 19)).contains("판단할 수 없습니다"));
-        // 마이홈 · 잡알리오 · 지방공공기관은 나이 칸이 없다 → "제한 없음"이 아니라 "모름"이므로 적지 않는다(D-033)
+        // 마이홈 · 잡알리오 · 지방공공기관은 나이 필드가 없다 → "제한 없음"이 아니라 "모름"이므로 표시하지 않는다
         assertNull(PolicyPageView.ageText(withAge(row("alio", "t", null, null, List.of()), null, null)));
         assertFalse(PolicyPageView.ageFree(withAge(row("alio", "t", null, null, List.of()), null, null)));
         assertTrue(PolicyPageView.ageFree(withAge(row("youth", "t", null, null, List.of()), 0, 0)));

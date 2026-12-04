@@ -31,8 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 로그인한 사람의 즐겨찾기 API (D-031 "12/25 추가"). 보안 필터를 모두 거친다(springSecurity()).
- * 각 테스트는 트랜잭션 안에서 돌고 끝나면 되돌린다(회원 · 정책 · 즐겨찾기가 남지 않는다).
+ * 로그인한 사용자의 즐겨찾기 API. 보안 필터를 모두 거친다(springSecurity()).
+ * 각 테스트는 트랜잭션 안에서 돌고 끝나면 롤백된다(회원 · 정책 · 즐겨찾기가 남지 않는다).
+ *
+ * 배경: docs/decisions.md D-031
  */
 @SpringBootTest
 @Transactional
@@ -84,7 +86,7 @@ class MemberFavoritesApiTest {
 
         mvc.perform(put("/api/v1/me/favorites/" + p1).with(kakaoUser(NO)).with(csrf()).with(from("198.51.100.32")))
                 .andExpect(status().isNoContent());
-        // 저장한 뒤 원본에서 제목 · 마감일이 바뀌어도 목록은 지금 값을 준다 (브라우저 저장본만 쓸 때의 한계 해결)
+        // 저장한 뒤 원본에서 제목 · 마감일이 바뀌어도 목록은 현재 값을 준다(브라우저 저장본만 쓸 때의 한계를 해결)
         jdbc.update("UPDATE policy SET title = 'T-FAV 청년 월세 (변경)', apply_end_date = '2099-10-31' WHERE id = ?", p1);
 
         mvc.perform(get("/api/v1/me/favorites").with(kakaoUser(NO)).with(from("198.51.100.32")))
@@ -154,7 +156,7 @@ class MemberFavoritesApiTest {
 
     @Test
     void 회원_줄이_없으면_다른_기기에서_탈퇴한_것이라_세션을_끊고_401() throws Exception {
-        // 로그인 세션은 있는데 회원 줄은 없다 = 다른 기기에서 탈퇴
+        // 로그인 세션은 있는데 회원 행은 없다 = 다른 기기에서 탈퇴했다
         MockHttpSession session = new MockHttpSession();
         mvc.perform(get("/api/v1/me/favorites").session(session).with(kakaoUser(NO)).with(from("198.51.100.37")))
                 .andExpect(status().isUnauthorized())

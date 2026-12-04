@@ -1,4 +1,4 @@
--- 데이터 품질 측정 (10/13~). 정규화 직후 서비스 대상(active = TRUE) 정책의 상태를 잰다.
+-- 데이터 품질 측정. 정규화 직후 서비스 대상(active = TRUE) 정책의 상태를 잰다.
 -- 읽기만 한다(SELECT). 몇 번을 돌려도 DB 는 바뀌지 않는다.
 --
 -- 실행 (맥에서, DB 서버로):
@@ -52,7 +52,7 @@ WHERE active = TRUE AND apply_end_date IS NULL AND apply_period_text IS NOT NULL
 ORDER BY policy_no
 LIMIT 10;
 
--- [4] 나이: 제한 여부 x 0/0 교차표. "'Y' = 나이 제한 없음"(9/25, 30건 기준 추정)이 전체에서도 맞는지 본다.
+-- [4] 나이: 제한 여부 x 0/0 교차표. "'Y' = 나이 제한 없음"(초기 30건 표본 기준 추정)이 전체에서도 맞는지 본다.
 --     Y 행의 has_range, N 행의 zero_zero 가 0 이 아니면 추정에 예외가 있다는 뜻이다.
 SELECT age_limit_yn,
        COUNT(*)                                          AS n,
@@ -93,14 +93,14 @@ FROM policy p
 WHERE p.active = TRUE
   AND NOT EXISTS (SELECT 1 FROM policy_region pr WHERE pr.policy_id = p.id);
 
--- [7] "확인 필요" 뱃지 비율 (추가 자격 원문 있음, D-003)
+-- [7] "확인 필요" 배지 비율 (추가 자격 원문 있음, D-003)
 SELECT SUM(extra_qualification IS NOT NULL)                              AS needs_check,
        COUNT(*)                                                          AS n,
        ROUND(SUM(extra_qualification IS NOT NULL) * 100 / COUNT(*), 1)   AS pct
 FROM policy
 WHERE active = TRUE;
 
--- [8] 품질 기준 (10/14, D-015 · D-016). age_never_match 와 amount_in_won 이 0 이어야 통과한다.
+-- [8] 품질 기준 (D-015 · D-016). age_never_match 와 amount_in_won 이 0 이어야 통과한다.
 --     age_never_match: 매칭 SQL(PolicyMatchRepository)의 나이 규칙으로 0~120세 어느 나이에도 걸리지 않는 정책
 --     amount_in_won  : 만원으로 바뀌지 않고 원 단위(10만 이상)로 남은 금액
 --     cmp_unknown    : 금액비교 정책 중 상한이 없거나 하한이 있어 판단불가가 될 수 있는 정책 (참고용)

@@ -32,13 +32,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 알림 구독 ① 신청 → 확인 메일 → 확인 (D-032, 12/26 완료 기준: 확인 링크를 클릭해야만 구독 활성).
+ * 알림 구독 신청 → 확인 메일 → 확인. 기준: 확인 링크를 클릭해야만 구독이 활성된다.
  *
- *  - 진짜 Resend 대신 가짜 발송기(FakeEmailSender)가 '보내려던 메일'을 기억한다. 테스트는 그 메일 본문에서 링크를 꺼내 확인한다
- *    — 사람이 메일함에서 링크를 여는 것과 같은 경로다.
- *  - 보안 필터를 모두 거친다(springSecurity) — CSRF 토큰 · 쿠키 없이 공개 API 로 동작해야 한다.
+ *  - 실제 Resend 대신 가짜 발송기(FakeEmailSender)가 '보내려던 메일'을 기억한다. 테스트는 그 메일 본문에서 링크를 꺼내 확인한다.
+ *    사람이 메일함에서 링크를 여는 것과 같은 경로다.
+ *  - 보안 필터를 모두 거친다(springSecurity). CSRF 토큰 · 쿠키 없이 공개 API 로 동작해야 한다.
  *  - 요청 제한이 테스트끼리 섞이지 않게 테스트마다 다른 IP 를 쓴다.
- *  - 빈 CI DB 에도 있게 시도 코드 '97' 을 테스트 안에서 만든다(끝나면 되돌림).
+ *  - 빈 CI DB 에도 있도록 시도 코드 '97' 을 테스트 안에서 만든다(끝나면 롤백).
+ *
+ * 배경: docs/decisions.md D-032
  */
 @SpringBootTest
 @Import(FakeEmailConfig.class)
@@ -82,7 +84,7 @@ class SubscriptionApiTest {
         return "{\"email\":\"" + email + "\",\"age\":" + age + ",\"sido\":\"97\",\"consent\":true}";
     }
 
-    /** 가짜 발송기가 마지막으로 보낸 메일의 글 본문에서 확인 토큰을 꺼낸다 */
+    /** 가짜 발송기가 마지막으로 보낸 메일의 텍스트 본문에서 확인 토큰을 꺼낸다. */
     private String tokenFromLastMail() {
         OutgoingEmail last = mail.sent.get(mail.sent.size() - 1);
         Matcher m = LINK.matcher(last.text());
@@ -127,7 +129,7 @@ class SubscriptionApiTest {
         OutgoingEmail sent = mail.sent.get(0);
         assertEquals("t-sub1@example.com", sent.to());
         assertEquals(ConfirmEmail.SUBJECT, sent.subject());
-        // 시도 이름은 DB 의 region 표가 아니라 설정(application.yml)의 이름을 쓴다(SidoNames). 시험용 '97' 은 설정에 없어 코드 그대로 나온다.
+        // 시도 이름은 DB 의 region 테이블이 아니라 설정(application.yml)의 이름을 쓴다(SidoNames). 시험용 '97' 은 설정에 없어 코드 그대로 나온다.
         // 설정에 있는 시도('11' → 서울)의 이름은 ConfirmEmailTest 가 본다.
         assertTrue(sent.text().contains("25세 · 97 · 연소득 입력함 · 취업 상태 선택함"), "조건 요약: " + sent.text());
         assertFalse(sent.text().contains("3000") || sent.html().contains("3000"), "연소득 값은 메일에 쓰지 않는다");
@@ -201,7 +203,7 @@ class SubscriptionApiTest {
         jdbc.update("UPDATE subscription SET confirm_sent_at = NOW() - INTERVAL 11 MINUTE WHERE email = 't-sub6@example.com'");
 
         subscribe("10.26.0.6", body("t-sub6@example.com", 31)).andExpect(status().isAccepted());
-        // 확인 전: 이전 구독(25세)이 그대로 살아 있다 — 남이 내 주소로 신청해도 내 구독이 바뀌지 않는다
+        // 확인 전에는 이전 구독(25세)이 그대로 살아 있다. 남이 내 주소로 신청해도 내 구독이 바뀌지 않는다
         assertEquals(1, count("ACTIVE", "t-sub6@example.com"));
         assertEquals(1, count("PENDING", "t-sub6@example.com"));
         assertEquals(25, ageOf("ACTIVE", "t-sub6@example.com"));
@@ -219,7 +221,7 @@ class SubscriptionApiTest {
         String first = tokenFromLastMail();
 
         subscribe("10.26.0.8", body("t-sub7@example.com", 40))
-                .andExpect(status().isAccepted())   // 응답은 같다 — 이미 신청된 주소인지 드러내지 않는다
+                .andExpect(status().isAccepted())   // 응답은 같다. 이미 신청된 주소인지 드러내지 않는다
                 .andExpect(jsonPath("$.message").value(SubscriptionController.ACCEPTED_MESSAGE));
 
         assertEquals(1, mail.sent.size(), "확인 메일은 한 통뿐");
@@ -234,7 +236,7 @@ class SubscriptionApiTest {
         subscribe("10.26.0.9", "{\"email\":\"t-sub9@example.com\",\"age\":25,\"sido\":\"97\"}")
                 .andExpect(status().isBadRequest());
         subscribe("10.26.0.10", body("not-an-email", 25)).andExpect(status().isBadRequest());
-        // 받는 사람을 여럿으로 만들 수 있는 글자(쉼표)는 막는다
+        // 받는 사람을 여럿으로 만들 수 있는 문자(쉼표)는 막는다
         subscribe("10.26.0.10", body("a@example.com,b@example.com", 25)).andExpect(status().isBadRequest());
         subscribe("10.26.0.11", "{\"email\":\"t-sub9@example.com\",\"sido\":\"97\",\"consent\":true}")
                 .andExpect(status().isBadRequest());   // 나이 없음

@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 지방공공기관 수집기 (12/14). 실제 API 대신 시도 코드별로 정해진 XML 을 돌려주는 가짜 클라이언트를 쓰고,
+ * 지방공공기관 수집기. 실제 API 대신 시도 코드별로 정해진 XML 을 돌려주는 가짜 클라이언트를 쓰고,
  * DB 는 실제 MySQL 에 쓴 뒤 롤백한다.
  */
 @SpringBootTest
@@ -31,7 +31,7 @@ class CleaneyeCollectorTest {
 
     @Test
     void 시도_코드마다_한_번씩_부르고_모두_응답하면_SUCCESS다() {
-        // 결과 없음(3)은 그 시도에 공고가 없다는 정상 응답이다(12/5: 007005 · 007018 ~ 020)
+        // 결과 없음(3)은 그 시도에 공고가 없다는 정상 응답이다(실측: 007005 · 007018 ~ 020)
         FakeClient fake = fake(Map.of("A", ok("T-C-1", "T-C-2"), "B", NO_DATA, "C", ok("T-C-3")));
 
         CollectResult result = collector(fake, "A", "B", "C").collectAll();
@@ -79,7 +79,7 @@ class CleaneyeCollectorTest {
 
     @Test
     void 한_시도라도_실패하면_FAILED로_기록하고_예외를_던진다() {
-        // 그대로 성공 처리하면 그 시도의 공고가 통째로 비활성된다(D-029 ④: 모든 시도가 응답해야 성공)
+        // 그대로 성공 처리하면 그 시도의 공고가 통째로 비활성된다(모든 시도가 응답해야 성공)
         FakeClient fake = fake(Map.of("A", ok("T-C-1"), "C", ok("T-C-3")));
         fake.failCode = "B";
 
@@ -108,7 +108,7 @@ class CleaneyeCollectorTest {
 
     @Test
     void 공공데이터포털_게이트웨이_오류도_실패로_읽는다() {
-        // 인증키 · 한도 오류는 결과 코드 없이 OpenAPI_ServiceResponse 모양으로 온다
+        // 인증키 · 한도 오류는 결과 코드 없이 OpenAPI_ServiceResponse 형식으로 온다
         String gateway = "<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg>"
                 + "<returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg><returnReasonCode>30</returnReasonCode>"
                 + "</cmmMsgHeader></OpenAPI_ServiceResponse>";
@@ -153,11 +153,11 @@ class CleaneyeCollectorTest {
 
     // ---------- 도우미 ----------
 
-    /** 12/5 실제 모양: 결과 없음 */
+    /** 실제 응답 형식: 결과 없음. */
     private static final String NO_DATA = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<response>\n<openXmlEmployInfo-header>\n"
             + "<resultCode>3</resultCode>\n<resultMsg>NONOTEXISTDATA_ERROR</resultMsg>\n</openXmlEmployInfo-header>\n</response>";
 
-    /** 12/5 실제 모양: 성공. totalCount 는 항목이 있어도 0 이다 */
+    /** 실제 응답 형식: 성공. totalCount 는 항목이 있어도 0 이다. */
     private static String ok(String... nos) {
         StringBuilder items = new StringBuilder();
         for (String no : nos) {
@@ -192,7 +192,7 @@ class CleaneyeCollectorTest {
         return n == null ? 0 : n;
     }
 
-    /** 시도 코드별로 정해진 XML 을 돌려준다. 정해 두지 않은 코드는 결과 없음. failCode 는 호출 실패. */
+    /** 시도 코드별로 정해진 XML 을 돌려준다. 정해 두지 않은 코드는 결과 없음, failCode 는 호출 실패. */
     static class FakeClient extends DataGoKrClient {
 
         final List<Map<String, String>> requests = new ArrayList<>();

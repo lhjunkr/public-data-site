@@ -16,15 +16,19 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Resend 로 메일을 보낸다 (D-032). POST https://api.resend.com/emails · Authorization: Bearer {API 키}
+ * Resend 로 메일을 보낸다.
+ * 요청: POST https://api.resend.com/emails · Authorization: Bearer {API 키}
  * 본문: {"from": "...", "to": ["..."], "subject": "...", "text": "...", "html": "...", "headers": {...}} → 200 {"id": "..."}
- * 12/27: 머리글(headers)과 Idempotency-Key 를 함께 보낼 수 있다 — 주간 요약의 수신거부 · 중복 방지
+ * 헤더(headers)와 Idempotency-Key 도 함께 보낼 수 있다(주간 요약 메일의 수신거부 · 중복 방지용).
  *
- *  ① SMTP 가 아니라 HTTPS API — 지금 쓰는 RestClient 그대로이고(새 라이브러리 없음), 오라클 서버의 25번 포트 차단과 상관없다.
- *  ② 키가 없으면 꺼짐 — mail.resend.api-key 가 비면 enabled() = false, 구독 기능 전체가 꺼진다(카카오 키와 같은 방식).
- *     테스트는 build.gradle 이 빈 값을 줘서 진짜 Resend 로 보내지 않는다.
- *  ③ 타임아웃 — 연결 3초, 읽기 5초. 사용자가 신청 버튼을 누른 채 기다리는 요청이다.
- *  ④ 실패는 예외로 — 상태 코드와 Resend 오류 종류(name)만 담는다. 응답 본문 전체 · 받는 주소는 로그로 보내지 않는다.
+ *  1. SMTP 대신 HTTPS API 를 쓴다. 기존 RestClient 를 그대로 쓰므로 새 라이브러리가 필요 없고,
+ *     오라클 클라우드 서버의 25번 포트 차단과도 관계없다.
+ *  2. 키가 없으면 꺼진다. mail.resend.api-key 가 비면 enabled() = false 이고 구독 기능 전체가 꺼진다(카카오 키와 같은 방식).
+ *     테스트는 build.gradle 이 빈 값을 넣어 실제 Resend 로 보내지 않는다.
+ *  3. 타임아웃: 연결 3초, 읽기 5초. 사용자가 신청 버튼을 누르고 기다리는 요청이기 때문이다.
+ *  4. 실패는 예외로 알린다. 상태 코드와 Resend 오류 종류(name)만 담고, 응답 본문 전체 · 받는 주소는 로그에 남기지 않는다.
+ *
+ * 배경: docs/decisions.md D-032
  */
 @Component
 public class ResendEmailSender implements EmailSender {
@@ -66,7 +70,7 @@ public class ResendEmailSender implements EmailSender {
         json.put("text", email.text());
         json.put("html", email.html());
         if (!email.headers().isEmpty()) {
-            json.put("headers", email.headers());   // 12/27: 수신거부 머리글(RFC 8058)
+            json.put("headers", email.headers());   // 수신거부 헤더(RFC 8058) 등
         }
         byte[] body = objectMapper.writeValueAsString(json).getBytes(StandardCharsets.UTF_8);
         try {
@@ -75,7 +79,7 @@ public class ResendEmailSender implements EmailSender {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                     .header(HttpHeaders.USER_AGENT, "chajaga/1.0")
                     .headers(h -> {
-                        // 12/27: 배치가 같은 메일을 다시 보내려 해도(재시도 · 겹친 실행) Resend 가 24시간 안의 같은 열쇠는 한 번만 보낸다
+                        // 배치가 같은 메일을 다시 보내려 해도(재시도 · 중복 실행) Resend 는 24시간 안의 같은 키를 한 번만 보낸다
                         if (email.idempotencyKey() != null) {
                             h.set("Idempotency-Key", email.idempotencyKey());
                         }
@@ -92,18 +96,18 @@ public class ResendEmailSender implements EmailSender {
         }
     }
 
-    /** Resend 오류 응답 {"name": "daily_quota_exceeded", "message": "..."} 에서 name 만 꺼낸다. message 는 주소를 담을 수 있어 버린다 */
+    /** Resend 오류 응답 {"name": "daily_quota_exceeded", "message": "..."} 에서 name 만 꺼낸다. message 는 주소가 들어 있을 수 있어 버린다. */
     private String errorName(String responseBody) {
         try {
             JsonNode node = objectMapper.readTree(responseBody);
             JsonNode name = node.get("name");
-            // 값 꺼내는 메서드 이름이 Jackson 2 → 3 에서 바뀌어(JsonNodes 참고) toString() 의 따옴표만 벗긴다
+            // 값 추출 메서드 이름이 Jackson 2 → 3 에서 바뀌었으므로(JsonNodes 참고) toString() 결과에서 따옴표만 벗긴다
             String raw = name == null ? "" : name.toString().replace("\"", "");
             if (raw.matches("[a-z_]{1,50}")) {
                 return raw;
             }
         } catch (RuntimeException ignored) {
-            // 본문이 JSON 이 아니면 종류를 모른다
+            // 본문이 JSON 이 아니면 오류 종류를 알 수 없다
         }
         return "unknown";
     }

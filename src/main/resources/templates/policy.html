@@ -47,7 +47,7 @@
 
   .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
   .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 12px; white-space: nowrap; }
-  /* 화면(index.html)과 같은 색 (12/20, D-033) */
+  /* 화면(index.html)과 같은 색 (D-033) */
   .badge-today    { background: #c0192b; color: #fff; }
   .badge-soon     { background: #ffe9d6; color: #a34a00; }
   .badge-dday     { background: #e6effa; color: #1a5fb4; }
@@ -66,7 +66,7 @@
   }
   .links a.primary { background: #1a5fb4; color: #fff; }
 
-  /* 공유 (12/22) */
+  /* 공유 */
   .share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #f0f0f0; }
   .share button {
     padding: 7px 14px; font-size: 14px; font-weight: 600; border-radius: 16px; cursor: pointer;
@@ -74,7 +74,7 @@
   }
   .share-status { font-size: 13px; color: #1b7a2e; word-break: break-all; }
   .share-note { font-size: 12px; color: #888; margin: 6px 0 0; }
-  /* 즐겨찾기 · 캘린더 (12/23, D-035) */
+  /* 즐겨찾기 · 캘린더 (D-035) */
   .share button.fav[aria-pressed="true"] { background: #fff8e1; color: #8a6400; border-color: #e0b100; }
   .calendar { margin-top: 14px; padding: 12px 14px; background: #f7f9fc; border: 1px solid #e3e9f3; border-radius: 8px; }
   .calendar-title { font-size: 14px; font-weight: 700; margin: 0 0 8px; }
@@ -122,7 +122,7 @@
 
   <div class="meta" th:if="${page.applyPeriodText != null}" th:text="|신청기간: ${page.applyPeriodText}|">신청기간</div>
 
-  <!-- 신청처는 /go/{id} 를 거쳐 간다 (12/19 사용 지표). 저장된 주소가 http(s) 일 때만 보인다 -->
+  <!-- 신청처는 /go/{id} 를 거쳐 간다(사용 지표). 저장된 주소가 http(s) 일 때만 보인다 -->
   <div class="links" th:if="${page.hasApplyLink or page.hasRefLink}">
     <a class="primary" th:if="${page.hasApplyLink}" th:href="@{/go/{id}(id=${page.id})}"
        target="_blank" rel="noopener noreferrer nofollow">신청하기</a>
@@ -130,7 +130,7 @@
        target="_blank" rel="noopener noreferrer nofollow">참고 링크</a>
   </div>
 
-  <!-- 즐겨찾기(12/23, D-035)에 저장할 값. 저장은 이 브라우저의 localStorage 에만 한다 -->
+  <!-- 즐겨찾기(D-035)에 저장할 값. 저장은 이 브라우저의 localStorage 에만 한다 -->
   <div class="share" id="share-box"
        th:data-fav-id="${page.id}" th:data-fav-title="${page.title}" th:data-fav-category="${page.categoryText}"
        th:data-fav-source="${page.sourceCode}" th:data-fav-start="${page.applyStartDate}"
@@ -142,7 +142,7 @@
   </div>
   <p class="share-note">이 링크에는 정책 번호만 담깁니다. 입력하신 나이 · 연소득 같은 검색 조건은 담기지 않습니다.</p>
 
-  <!-- 마감일 캘린더 추가 (12/23, D-035). 마감일이 있고 아직 지나지 않은 정책만 -->
+  <!-- 마감일 캘린더 추가 (D-035). 마감일이 있고 아직 지나지 않은 정책만 -->
   <div class="calendar" th:if="${page.calendarAvailable}">
     <p class="calendar-title" th:text="|캘린더에 마감일 추가 (${page.applyEndDate})|">캘린더에 마감일 추가</p>
     <div class="calendar-links">
@@ -199,7 +199,7 @@
 
 <script src="/js/favorites.js?v=1225"></script>
 <script>
-  // 즐겨찾기 (12/23, D-035). 저장 · 읽기는 favorites.js(화면과 같은 파일). 이 브라우저에만 저장된다
+  // 즐겨찾기 (D-035). 저장 · 읽기는 favorites.js(화면과 같은 파일). 이 브라우저에만 저장된다
   (function () {
     const store = window.ChajagaFavorites;
     const box = document.getElementById("share-box");
@@ -237,7 +237,7 @@
     });
     render();
 
-    // 로그인했으면 서버 즐겨찾기와 맞춘다 (12/25, D-031). 비로그인 응답은 세션 · 쿠키를 만들지 않는다.
+    // 로그인했으면 서버 즐겨찾기와 맞춘다 (D-031). 비로그인 응답은 세션 · 쿠키를 만들지 않는다.
     // 여기서는 합치지 않는다(로그인은 첫 화면에서 하고, 합치기는 그때 한 번)
     fetch("/api/v1/me", { cache: "no-store" })
       .then(function (response) { return response.ok ? response.json() : null; })
@@ -250,7 +250,7 @@
   })();
 </script>
 <script>
-  // 공유 (12/22). 주소는 이 페이지 주소(정책 번호만) — 검색 조건이 담기지 않는다
+  // 공유. 주소는 이 페이지 주소(정책 번호만)다. 검색 조건이 담기지 않는다
   (function () {
     const url = location.origin + location.pathname;
     const status = document.getElementById("share-status");

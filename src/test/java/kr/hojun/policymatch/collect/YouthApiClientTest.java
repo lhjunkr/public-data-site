@@ -17,7 +17,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 재시도 규칙 테스트 (D-017, D-022). JDK 에 들어 있는 작은 HTTP 서버를 띄워 실제 HTTP 응답 코드를 돌려준다.
+ * 재시도 규칙 테스트. JDK 내장 HTTP 서버를 띄워 실제 HTTP 응답 코드를 돌려준다.
+ *
+ * 배경: docs/decisions.md D-017 · D-022
  */
 @SpringBootTest
 class YouthApiClientTest {
@@ -39,7 +41,7 @@ class YouthApiClientTest {
 
     @Test
     void 일시적인_400은_다시_시도해_성공한다() throws IOException {
-        // 10/30 관측: 9페이지가 400(e002)으로 실패했는데 같은 요청을 다시 보내자 200 이었다
+        // 실제 사례: 9페이지가 400(e002)으로 실패했는데 같은 요청을 다시 보내자 200 이었다
         YouthApiClient client = clientReturning(call -> call == 1 ? 400 : 200);
 
         client.fetchPage(1);
@@ -49,7 +51,7 @@ class YouthApiClientTest {
 
     @Test
     void 일시적인_403도_다시_시도해_성공한다() throws IOException {
-        // 11/1 관측: 31페이지가 403(e001 invalid api key)으로 실패. 같은 키로 앞 30페이지는 성공했다
+        // 실제 사례: 31페이지가 403(e001 invalid api key)으로 실패했다. 같은 키로 앞 30페이지는 성공했다
         YouthApiClient client = clientReturning(call -> call == 1 ? 403 : 200);
 
         client.fetchPage(1);
@@ -59,7 +61,7 @@ class YouthApiClientTest {
 
     @Test
     void 계속_403이면_3번_시도하고_포기한다() throws IOException {
-        // 인증키가 정말 틀린 경우. 끝없이 다시 걸지 않는다
+        // 인증키가 정말 틀린 경우. 끝없이 재시도하지 않는다
         YouthApiClient client = clientReturning(call -> 403);
 
         assertThrows(YouthApiException.class, () -> client.fetchPage(1));

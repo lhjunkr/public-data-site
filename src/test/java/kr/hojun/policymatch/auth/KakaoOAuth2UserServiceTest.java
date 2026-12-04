@@ -12,10 +12,10 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
-/** 카카오 사용자 정보에서 회원번호만 남기는지 (D-031). 카카오를 부르는 부분은 가짜로 바꾼다 */
+/** 카카오 사용자 정보에서 회원번호만 남기는지 확인한다. 카카오를 호출하는 부분은 가짜로 바꾼다. (D-031) */
 class KakaoOAuth2UserServiceTest {
 
-    /** 카카오가 돌려준 것처럼 만든 사용자. nameKey 는 응답에 있는 칸이어야 한다 */
+    /** 카카오가 돌려준 것처럼 만든 사용자. nameKey 는 응답에 있는 필드여야 한다. */
     private static KakaoOAuth2UserService kakaoReturning(Map<String, Object> attributes, String nameKey) {
         OAuth2User fromKakao = new DefaultOAuth2User(
                 List.of(new SimpleGrantedAuthority("OAUTH2_USER")), attributes, nameKey);
@@ -34,7 +34,7 @@ class KakaoOAuth2UserServiceTest {
 
         assertEquals(Map.of("id", "4321098765"), user.getAttributes());
         assertEquals("4321098765", user.getName());
-        // 권한 안에도 응답 사본이 남지 않는다 (기본 구현은 OAuth2UserAuthority 안에 응답 전체를 복사한다)
+        // 권한 안에도 응답 사본이 남지 않는다(기본 구현은 OAuth2UserAuthority 안에 응답 전체를 복사한다)
         assertEquals(List.of("ROLE_USER"),
                 user.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
     }

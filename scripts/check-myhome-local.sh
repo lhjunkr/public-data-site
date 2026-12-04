@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 마이홈 로컬 확인 한 번에 (12/12): 테스트 → 앱 실행 → 마이홈 정규화 → 검색 · 상세 확인 → 앱 종료
+# 마이홈 로컬 확인 한 번에: 테스트 → 앱 실행 → 마이홈 정규화 → 검색 · 상세 확인 → 앱 종료
 #
 # 사용: 리포 폴더에서  bash scripts/check-myhome-local.sh
 #   먼저 Docker(MySQL)가 떠 있어야 하고, 8080 에 다른 앱이 없어야 한다(앱 창의 bootRun 은 Ctrl+C 로 끈다).
@@ -22,7 +22,7 @@ fi
 log "== 1. 테스트 ($(date '+%H:%M:%S'))"
 ./gradlew test > build/check-test.log 2>&1
 rc=$?
-# 맥 기본 bash 3.2 는 "$( … )" 안의 여러 줄 · 따옴표를 잘못 읽는다(11/27 첫 실행에서 awk 오류). 그래서 결과를 파이프로 tee 한다
+# 맥 기본 bash 3.2 는 "$( … )" 안의 여러 줄 · 따옴표를 잘못 읽는다(첫 실행에서 awk 오류가 났다). 그래서 결과를 파이프로 tee 한다
 cat build/test-results/test/*.xml | grep -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
   | awk -F'"' '{t+=$2; f+=$6; e+=$8} END {print "tests="t, "failures="f, "errors="e}' | tee -a "$OUT"
 log "(gradle exit $rc)"

@@ -22,33 +22,36 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 /**
- * 정책 상세 페이지 /p/{id} (12/22, D-030). 정책 하나 = 주소 하나.
+ * 정책 상세 페이지 /p/{id}. 정책 하나 = 주소 하나.
  *
- * 왜 서버가 HTML 을 만드나
+ * [서버가 HTML 을 만드는 이유]
  *  - 카카오톡 · 페이스북 · 검색엔진의 링크 미리보기 봇은 JS 를 실행하지 않고 처음 받은 HTML 의 OG 태그만 읽는다.
  *    화면(index.html)처럼 JS 로 내용을 채우면 미리보기에 정책 정보가 나오지 않는다.
- *  - 검색 조건 공유 주소(12/21, D-034)는 # 뒤에 조건을 담아 서버로 오지 않는다 → 서버가 정책별 미리보기를 만들 수 없다.
+ *  - 검색 조건 공유 주소는 # 뒤에 조건을 담으므로 서버로 오지 않아, 서버가 정책별 미리보기를 만들 수 없다.
  *    그래서 미리보기가 필요한 공유는 이 주소로 한다. 주소에는 정책 번호만 있고 나이 · 소득은 없다.
  *
- * 응답
- *  - 있음(활성) → 200 · templates/policy.html. 마감이 지났어도 200 이다(공유된 링크가 깨지지 않게, 화면이 "마감"을 보여 줌).
- *  - 없음 · 비활성 → 404 · templates/page-notice.html (noindex)
- *  - 같은 IP 에서 1분에 30번 초과 → 429 · 같은 안내 페이지. 상세 API 와 같은 한도 · 같은 카운터를 쓴다(D-027):
- *    이 페이지도 정책 원문을 하나씩 내주므로, 제한이 없으면 id 를 차례로 불러 전체를 가져갈 수 있다(D-023).
- *  - 숫자가 아닌 id(/p/abc)는 이 메서드로 오지 않는다(경로 패턴 \d+) → 스프링 기본 404.
+ * [응답]
+ *  - 있음(활성) → 200 · templates/policy.html. 마감이 지났어도 200 이다(공유된 링크가 깨지지 않게, 화면이 "마감"을 보여 준다).
+ *  - 없음 · 비활성 → 404 · templates/page-notice.html(noindex)
+ *  - 같은 IP 에서 1분에 30번 초과 → 429 · 같은 안내 페이지. 상세 API 와 같은 한도 · 같은 카운터를 쓴다.
+ *    이 페이지도 정책 원문을 하나씩 내주므로, 제한이 없으면 id 를 차례로 불러 전체를 긁어 갈 수 있다.
+ *  - 숫자가 아닌 id(/p/abc)는 경로 패턴(\d+)에 맞지 않아 이 메서드로 오지 않는다 → 스프링 기본 404.
  *
- * 사용 지표(12/19): 페이지를 연 횟수를 정책별 하루 합계(page)로 센다. 미리보기 봇(kakaotalk-scrap 등)은 excluded 로 따로 세진다
- * → excluded/page 가 늘면 누군가 링크를 공유했다는 신호로 읽을 수 있다.
+ * [사용 지표]
+ * 페이지를 연 횟수를 정책별 하루 합계(page)로 센다. 미리보기 봇(kakaotalk-scrap 등)은 excluded 로 따로 센다.
+ * excluded/page 가 늘면 누군가 링크를 공유했다는 신호로 읽을 수 있다.
  *
- * 마감일 캘린더 파일 /p/{id}/deadline.ics (12/23, D-035) — 같은 컨트롤러 · 같은 요청 제한 · 같은 조회를 쓴다.
+ * 마감일 캘린더 파일 /p/{id}/deadline.ics 도 이 컨트롤러가 같은 요청 제한 · 같은 조회로 처리한다.
+ *
+ * 배경: docs/decisions.md D-023 · D-027 · D-030 · D-034 · D-035
  */
 @Controller
 public class PolicyPageController {
 
-    /** 대표 주소(canonical · og:url)의 기준. 로컬에서 열어도 운영 주소를 대표로 적는다 — 공유 · 색인되는 주소는 하나여야 한다 */
+    /** 대표 주소(canonical · og:url)의 기준. 로컬에서 열어도 운영 주소를 적는다. 공유 · 색인되는 주소는 하나여야 하기 때문이다. */
     static final String BASE_URL = "https://chajaga.com";
 
-    /** 미리보기 대표 이미지 (static/og/default.png, 1200 × 630). 카카오는 JPG · PNG 만 읽는다 */
+    /** 미리보기 대표 이미지(static/og/default.png, 1200 × 630). 카카오는 JPG · PNG 만 읽는다. */
     static final String OG_IMAGE = BASE_URL + "/og/default.png";
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -100,8 +103,8 @@ public class PolicyPageController {
     }
 
     /**
-     * 마감일 하나짜리 캘린더 파일 (12/23, D-035). 화면은 마감일이 있고 지나지 않은 정책에만 이 링크를 보인다.
-     *  - 마감일이 없음(상시) · 이미 지남 · 없는 정책 · 비활성 → 404 글. 넣어 봐야 쓸모없는 일정을 만들지 않는다.
+     * 마감일 하나짜리 캘린더 파일. 화면은 마감일이 있고 아직 지나지 않은 정책에만 이 링크를 보인다.
+     *  - 마감일 없음(상시) · 이미 지남 · 없는 정책 · 비활성 → 404 텍스트. 쓸모없는 일정을 만들지 않는다.
      *  - text/calendar 로 보내면 아이폰 · 맥은 "캘린더에 추가"를 띄우고, 다른 기기는 파일로 받는다.
      *  - 검색엔진이 파일을 색인하지 않게 X-Robots-Tag 를 단다.
      *  - 받은 횟수를 정책별 하루 합계(ics)로 센다. 즐겨찾기와 달리 서버를 거치는 동작이라 셀 수 있다.
