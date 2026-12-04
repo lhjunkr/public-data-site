@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 /**
- * 캘린더 파일(.ics) 형식 (12/23, D-035) — RFC 5545 의 줄 끝 · 줄 접기 · 이스케이프 · 하루 종일 일정 · 알림.
+ * 캘린더 파일(.ics) 형식: RFC 5545 의 줄 끝 · 줄 접기 · 이스케이프 · 하루 종일 일정 · 알림. (D-035)
  */
 class DeadlineCalendarTest {
 

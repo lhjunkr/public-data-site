@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
 
-/** 탈퇴 순서: 우리 데이터 삭제가 먼저, 카카오 연결 끊기는 그다음 — 끊기가 실패해도 데이터는 남지 않는다 */
+/** 탈퇴 순서: 우리 데이터 삭제가 먼저, 카카오 연결 끊기는 그다음. 끊기가 실패해도 데이터는 남지 않는다. */
 @SpringBootTest
 @Transactional
 class WithdrawalServiceTest {
@@ -26,7 +26,7 @@ class WithdrawalServiceTest {
     @Autowired MemberStore members;
     @Autowired FavoriteStore favorites;
 
-    /** 연결 끊기를 흉내 낸다. fail 이면 카카오 오류처럼 예외 */
+    /** 연결 끊기를 흉내 낸다. fail 이면 카카오 오류처럼 예외를 던진다. */
     private static KakaoUnlinkClient fakeUnlink(boolean fail) {
         return new KakaoUnlinkClient("test-admin-key", "http://127.0.0.1:1/unused") {
             @Override

@@ -11,12 +11,14 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * 시도 이름 ↔ 시도 코드 (D-029 ⑥). 설정(SidoProperties)을 찾기 쉬운 형태로 바꿔 들고 있는다.
+ * 시도 이름 ↔ 시도 코드 변환. 설정(SidoProperties)을 찾기 쉬운 형태로 바꿔 들고 있는다.
  *
- *  - 이름을 비교할 때 앞뒤 공백과 가운데 공백을 무시한다("전남 광주" = "전남광주").
- *  - "전국"은 설정에 있는 모든 시도 코드로 펼친다(K-Startup 공고의 59%, 12/5).
+ *  - 이름을 비교할 때 공백을 무시한다("전남 광주" = "전남광주").
+ *  - "전국"은 설정에 있는 모든 시도 코드로 펼친다(K-Startup 공고의 59% 가 전국).
  *  - 설정이 잘못되면(같은 이름이 두 시도에 들어감, 코드가 2자리가 아님) 앱이 뜰 때 바로 실패한다.
  *    잘못된 매핑으로 공고가 엉뚱한 시도에 조용히 나오는 것보다 배포가 실패하는 편이 안전하다.
+ *
+ * 배경: docs/decisions.md D-029
  */
 @Component
 public class SidoNames {
@@ -63,8 +65,8 @@ public class SidoNames {
     }
 
     /**
-     * 이름 하나를 시도 코드로 바꾼다. 전국이면 모든 시도, 모르는 이름이면 빈 집합.
-     * 모르는 이름은 정규화 로그에 남겨, 새 표기가 생겼는지 알아챈다.
+     * 이름 하나를 시도 코드로 바꾼다. 전국이면 모든 시도, 모르는 이름이면 빈 집합을 돌려준다.
+     * 모르는 이름은 정규화 로그에 남겨 새 표기가 생겼는지 알아챈다.
      */
     public Set<String> codesOf(String name) {
         if (name == null || name.isBlank()) {
@@ -78,12 +80,12 @@ public class SidoNames {
         return code == null ? Set.of() : Set.of(code);
     }
 
-    /** 화면에 보일 시도 이름 (설정의 첫 이름). */
+    /** 화면에 보일 시도 이름(설정의 첫 번째 이름). */
     public Optional<String> displayName(String code) {
         return Optional.ofNullable(displayNameByCode.get(code));
     }
 
-    /** 설정에 있는 모든 시도 코드 (설정 순서). */
+    /** 설정에 있는 모든 시도 코드(설정 순서). */
     public List<String> allCodes() {
         return new ArrayList<>(displayNameByCode.keySet());
     }

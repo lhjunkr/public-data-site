@@ -16,8 +16,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 카카오 키가 없을 때 (D-031): 로그인만 꺼지고 사이트는 그대로 동작한다.
- * 서버 .env 에 키를 넣기 전에 배포돼도 안전하다는 근거다. 여기의 빈 값이 build.gradle 의 가짜 키보다 이긴다.
+ * 카카오 키가 없을 때: 로그인만 꺼지고 사이트는 그대로 동작한다.
+ * 서버 .env 에 키를 넣기 전에 배포돼도 안전하다는 근거다. 여기서 준 빈 값이 build.gradle 의 가짜 키보다 우선한다.
+ *
+ * 배경: docs/decisions.md D-031
  */
 @SpringBootTest(properties = {"kakao.login.client-id=", "kakao.login.client-secret="})
 class LoginDisabledTest {
@@ -39,7 +41,7 @@ class LoginDisabledTest {
                 .andExpect(jsonPath("$.loggedIn").value(false));
         // 로그인 시작 주소 자체가 없다
         mvc.perform(get("/oauth2/authorization/kakao")).andExpect(status().isNotFound());
-        // 공개 API 는 그대로 (400 = 컨트롤러의 입력 검사까지 감)
+        // 공개 API 는 그대로 동작한다(400 = 컨트롤러의 입력 검사까지 도달했다는 뜻)
         mvc.perform(post("/api/v1/policies/match").with(request -> {
                             request.setRemoteAddr("198.51.100.20");
                             return request;

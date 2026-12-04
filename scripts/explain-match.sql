@@ -1,4 +1,4 @@
--- 매칭 SQL 실행 계획 · 실제 시간 (11/18 · D-009 전제 확인)
+-- 매칭 SQL 실행 계획 · 실제 시간 (D-009 전제 확인)
 -- 앱 PolicyMatchRepository.MATCH_SQL 과 같은 SQL 이다. 이름 붙은 파라미터(:age 등)를 MySQL 변수(@age 등)로 바꿨다.
 --   조건: 25세 · 서울 · 소득 없음 · 취업 상태 없음 (scripts/match-25-seoul.json 과 같음)
 --   :openChips = application.yml 에서 open: true 인 탭의 칩 12개

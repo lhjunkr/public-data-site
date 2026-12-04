@@ -6,9 +6,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 보관 기간(90일)이 지난 답장용 이메일을 매일 새벽 지운다 (D-024).
- * 답장을 마친 의견의 이메일은 처리 완료 때 이미 지워진다. 이 작업은 답장하지 못하고 남은 것을 정리한다.
- * 시각은 feedback.purge-cron (기본 끔, 운영은 04:30 — 04:10 매일 갱신이 끝난 뒤).
+ * 보관 기간(90일)이 지난 답장용 이메일을 매일 새벽 지운다.
+ * 답장을 마친 의견의 이메일은 처리 완료 때 이미 지워지므로, 이 작업은 답장하지 못하고 남은 것을 정리한다.
+ * 실행 시각은 feedback.purge-cron(기본값은 꺼짐, 운영은 매일 갱신이 끝난 뒤인 04:30).
+ *
+ * 배경: docs/decisions.md D-024
  */
 @Component
 public class FeedbackRetentionJob {

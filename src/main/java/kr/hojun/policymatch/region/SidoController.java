@@ -12,7 +12,7 @@ public class SidoController {
     private final SidoRepository sidoRepository;
     private final SidoNames sidoNames;
 
-    /** 시도 이름은 설정(application.yml 의 sido.regions)의 첫 이름이다. 수집 정규화가 쓰는 표와 같은 것을 쓴다(D-029 ⑥). */
+    /** 시도 이름은 설정(application.yml 의 sido.regions)의 첫 번째 이름이다. 정규화가 쓰는 표와 같은 것을 쓴다. */
     public SidoController(SidoRepository sidoRepository, SidoNames sidoNames) {
         this.sidoRepository = sidoRepository;
         this.sidoNames = sidoNames;

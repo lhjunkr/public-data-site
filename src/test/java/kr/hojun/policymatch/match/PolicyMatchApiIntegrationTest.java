@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 통합 테스트: HTTP 요청 → 컨트롤러 → 검증 → SQL → JSON 응답까지 한 번에 관통한다.
+ * 통합 테스트: HTTP 요청 → 컨트롤러 → 검증 → SQL → JSON 응답까지 한 번에 확인한다.
  * 단위 테스트가 부품을 따로 시험한다면, 이 테스트는 부품이 제대로 연결됐는지를 본다.
  */
 @SpringBootTest
@@ -70,7 +70,7 @@ class PolicyMatchApiIntegrationTest {
                 .andExpect(jsonPath("$.policies[0].title").value("T-API"))
                 .andExpect(jsonPath("$.policies[0].incomeStatus").value("NOT_MET"))
                 .andExpect(jsonPath("$.policies[0].categories[0]").value("housing.rent"))
-                // 12/20 (D-033): 날짜는 숫자 배열이 아니라 "YYYY-MM-DD" 글자로 나가야 화면이 그대로 비교한다
+                // 날짜는 숫자 배열이 아니라 "YYYY-MM-DD" 문자열로 나가야 화면에서 그대로 비교할 수 있다
                 .andExpect(jsonPath("$.policies[0].applyStartDate").value("2026-01-01"))
                 .andExpect(jsonPath("$.policies[0].applyEndDate").value("2099-12-31"))
                 .andExpect(jsonPath("$.policies[0].ageFree").value(false))
@@ -177,7 +177,7 @@ class PolicyMatchApiIntegrationTest {
                 .andExpect(status().isOk());
     }
 
-    /** 요청의 접속 주소를 바꾼다. 기본값 127.0.0.1 을 쓰는 다른 테스트와 횟수가 섞이지 않게 한다 */
+    /** 요청의 접속 주소를 바꾼다. 기본값 127.0.0.1 을 쓰는 다른 테스트와 요청 횟수가 섞이지 않게 한다. */
     private static RequestPostProcessor fromIp(String ip) {
         return request -> {
             request.setRemoteAddr(ip);

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-/** 주간 요약 메일 내용 (D-032 "12/27 추가"). 시도 이름은 설정(application.yml)의 이름을 쓴다 */
+/** 주간 요약 메일 내용. 시도 이름은 설정(application.yml)의 이름을 쓴다. (D-032) */
 @SpringBootTest
 class DigestEmailTest {
 

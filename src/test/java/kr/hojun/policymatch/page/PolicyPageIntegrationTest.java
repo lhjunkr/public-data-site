@@ -22,9 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 정책 상세 페이지 /p/{id} 통합 테스트 (12/22, D-030): HTTP 요청 → SQL → 템플릿 → HTML 까지 관통한다.
- * 미리보기 봇이 읽는 것은 "처음 받은 HTML" 이므로, 응답 글자에 OG 태그가 그대로 있는지를 본다.
+ * 정책 상세 페이지 /p/{id} 통합 테스트: HTTP 요청 → SQL → 템플릿 → HTML 까지 확인한다.
+ * 미리보기 봇이 읽는 것은 "처음 받은 HTML" 이므로, 응답 본문에 OG 태그가 그대로 있는지 확인한다.
  * 요청마다 다른 IP 를 써서 상세 요청 제한(1분 30번, 다른 테스트와 같은 카운터)과 섞이지 않게 한다.
+ *
+ * 배경: docs/decisions.md D-030 · D-035
  */
 @SpringBootTest
 @Transactional
@@ -32,7 +34,7 @@ class PolicyPageIntegrationTest {
 
     static final String BROWSER =
             "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
-    /** 카카오톡 링크 미리보기 봇 (devtalk.kakao.com 스크랩 체크 리스트) */
+    /** 카카오톡 링크 미리보기 봇(devtalk.kakao.com 스크랩 체크 리스트). */
     static final String KAKAO = "facebookexternalhit/1.1;kakaotalk-scrap/1.0";
 
     @Autowired WebApplicationContext context;
@@ -62,7 +64,7 @@ class PolicyPageIntegrationTest {
         assertTrue(html.contains("<meta property=\"og:image\" content=\"https://chajaga.com/og/default.png\">"));
         assertTrue(html.contains(
                 "<meta property=\"og:description\" content=\"주거 · 전월세 | 2099년 12월 31일 마감 | 출처: 온통청년\">"));
-        // D-030: 온통청년은 색인하지 않는다
+        // 온통청년은 색인하지 않는다
         assertTrue(html.contains("<meta name=\"robots\" content=\"noindex\">"));
         // 원문(지원 내용)은 본문에는 있고 미리보기 문구에는 없다. 글자 그대로의 \n 은 줄바꿈이 된다
         assertTrue(html.contains("월세 최대 20만원\n최대 12개월"));
@@ -134,7 +136,7 @@ class PolicyPageIntegrationTest {
         page(id, BROWSER, "203.0.113.108", status().isOk());
     }
 
-    // ---- 마감일 캘린더 파일 (12/23, D-035) ----
+    // ---- 마감일 캘린더 파일 ----
 
     @Test
     void 마감일이_있는_정책은_캘린더_파일을_text_calendar로_내려준다() throws Exception {

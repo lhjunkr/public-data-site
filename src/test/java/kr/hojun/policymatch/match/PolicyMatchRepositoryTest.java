@@ -20,10 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 매칭 SQL 경계값 테스트. 실제 MySQL 에 시험용 정책을 넣고 SQL 을 돌린다.
  *
- * - @Transactional: 테스트가 끝나면 넣은 데이터가 전부 롤백된다. 로컬 DB 의 실제 데이터를 건드리지 않는다.
- * - 시험용 시도 코드 "99" 를 쓴다. 실제로는 없는 코드라 실제 정책이 결과에 섞이지 않는다.
- * - 날짜는 Java 의 오늘이 아니라 DB 의 CURDATE() 기준으로 넣는다.
- *   SQL 이 CURDATE() 로 비교하므로, 앱과 DB 의 시간대가 달라도(자정 전후) 테스트가 흔들리지 않는다.
+ *  - {@code @Transactional}: 테스트가 끝나면 넣은 데이터가 전부 롤백된다. 로컬 DB 의 실제 데이터를 건드리지 않는다.
+ *  - 시험용 시도 코드 "99" 를 쓴다. 실제로는 없는 코드라 실제 정책이 결과에 섞이지 않는다.
+ *  - 날짜는 Java 의 오늘이 아니라 DB 의 CURDATE() 기준으로 넣는다.
+ *    SQL 이 CURDATE() 로 비교하므로, 앱과 DB 의 시간대가 달라도(자정 전후) 테스트가 흔들리지 않는다.
+ *
+ * 배경: docs/decisions.md D-001 · D-003 · D-014 · D-015 · D-016 · D-018 · D-021 · D-027 · D-033
  */
 @SpringBootTest
 @Transactional
@@ -48,7 +50,7 @@ class PolicyMatchRepositoryTest {
         insert("T-INCOME-ETC",   "Y", 0,  0,  "0043003", 0L,   0L,    null,  "99001");
         insert("T-INCOME-NULL",  "Y", 0,  0,  null,      null, null,  null,  "99001");
         insert("T-OTHER-SIDO",   "Y", 0,  0,  "0043001", 0L,   0L,    null,  "98001");
-        // D-015 · D-016 (10/30 전체 데이터 측정에서 나온 경우들)
+        // 전체 데이터 실측에서 나온 경우들
         insert("T-N-ZERO",       "N", 0,  0,  "0043001", 0L,   0L,    null,  "99001");
         insert("T-Y-19-34",      "Y", 19, 34, "0043001", 0L,   0L,    null,  "99001");
         insert("T-18-UP",        "N", 18, 0,  "0043001", 0L,   0L,    null,  "99001");
@@ -70,7 +72,7 @@ class PolicyMatchRepositoryTest {
 
     @Test
     void 나이_0_0은_표시값과_상관없이_어떤_나이든_포함한다() {
-        // 9/25 규칙은 Y 만 나이 무관으로 봤다. N + 0/0 은 0세가 아니면 절대 나오지 않았다(10/30 측정 16건)
+        // 예전 규칙은 Y 만 나이 무관으로 봤다. 그래서 N + 0/0 은 0세가 아니면 절대 나오지 않았다(실측 16건)
         for (int age : new int[] {0, 25, 120}) {
             Set<String> result = titles(age, null);
             assertTrue(result.contains("T-NO-AGE-LIMIT"), "Y 0/0, " + age + "세");
@@ -80,7 +82,7 @@ class PolicyMatchRepositoryTest {
 
     @Test
     void Y여도_나이_범위가_있으면_범위로_비교한다() {
-        // 10/30 측정: Y 306건 중 156건이 범위를 가졌고, 원문에도 같은 나이가 적혀 있었다
+        // 실측: Y 306건 중 156건이 범위를 가졌고, 원문에도 같은 나이가 적혀 있었다
         assertFalse(titles(18, null).contains("T-Y-19-34"));
         assertTrue(titles(19, null).contains("T-Y-19-34"));
         assertTrue(titles(34, null).contains("T-Y-19-34"));
@@ -97,7 +99,7 @@ class PolicyMatchRepositoryTest {
 
     @Test
     void 나이를_판단할_수_없으면_포함한다() {
-        // 값이 없거나 최소 > 최대로 뒤집힌 경우 — 빼면 받을 수 있는 정책을 놓친다(D-001)
+        // 값이 없거나 최소 > 최대로 뒤집힌 경우. 결과에서 빼면 받을 수 있는 정책을 놓친다
         Set<String> result = titles(25, null);
         assertTrue(result.contains("T-AGE-NULL"));
         assertTrue(result.contains("T-AGE-FLIP"));
@@ -136,7 +138,7 @@ class PolicyMatchRepositoryTest {
 
     @Test
     void 금액비교인데_상한이_없으면_판단불가() {
-        // 10/30 측정: 상한 0 인 정책이 예전에는 모두에게 "미충족"이었다
+        // 실측: 상한이 0 인 정책이 예전에는 모두에게 "미충족"이었다
         assertEquals(IncomeStatus.UNKNOWN, statusOf("T-INCOME-NOAMT", 0L));
         assertEquals(IncomeStatus.UNKNOWN, statusOf("T-INCOME-NOAMT", 3000L));
     }
@@ -154,7 +156,7 @@ class PolicyMatchRepositoryTest {
         assertNotNull(find("T-INCOME-ETC", null).incomeNote());
     }
 
-    // ---------- 확인 필요 (D-003 · D-027: SQL 에서 계산) ----------
+    // ---------- 확인 필요(SQL 에서 계산) ----------
 
     @Test
     void 추가_자격_원문이_있으면_확인_필요() {
@@ -187,14 +189,14 @@ class PolicyMatchRepositoryTest {
 
     @Test
     void 같은_시도의_구가_여러개여도_한번만_나온다() {
-        // JOIN 이었다면 2줄, EXISTS 라서 1줄
+        // JOIN 이었다면 2행, EXISTS 라서 1행
         long count = repository.match(25, SIDO, null, null).stream()
                 .filter(p -> p.title().equals("T-AGE-19-39"))
                 .count();
         assertEquals(1, count);
     }
 
-    // ---------- 활성 여부 (D-014) ----------
+    // ---------- 활성 여부 ----------
 
     @Test
     void 비활성_정책은_다른_조건이_맞아도_제외한다() {
@@ -206,11 +208,11 @@ class PolicyMatchRepositoryTest {
         assertFalse(titles(25, null).contains("T-INACTIVE"));
     }
 
-    // ---------- 분류 (D-018) ----------
+    // ---------- 분류 ----------
 
     @Test
     void 열린_칩이_하나도_없는_정책은_제외한다() {
-        // 닫힌 탭(open: false)의 칩이나 묶음표에서 빠진 칩만 가진 경우. 10/30 부터 모든 탭이 열려 있어 가상의 코드로 시험한다
+        // 닫힌 탭(open: false)의 칩이나 묶음표에서 빠진 칩만 가진 경우. 지금은 모든 탭이 열려 있어 가상의 코드로 시험한다
         insert("T-CLOSED-ONLY", "Y", 0, 0, "0043001", 0L, 0L, null, "99001");
         setChips("T-CLOSED-ONLY", "closed.example");
 
@@ -219,7 +221,7 @@ class PolicyMatchRepositoryTest {
 
     @Test
     void 일자리_탭이_열려_일자리_칩만_가진_정책도_나온다() {
-        // D-021: 취업 상태 조건과 함께 일자리 탭을 열었다
+        // 일자리 탭은 취업 상태 조건과 함께 열렸다
         insert("T-JOBS-ONLY", "Y", 0, 0, "0043001", 0L, 0L, null, "99001");
         setChips("T-JOBS-ONLY", "jobs.employment");
 
@@ -242,7 +244,7 @@ class PolicyMatchRepositoryTest {
         assertEquals(List.of("education.skills", "housing.rent"), find("T-MIXED", null).categories());
     }
 
-    // ---------- 취업 상태 (D-021) ----------
+    // ---------- 취업 상태 ----------
 
     @Test
     void 취업_상태를_고르지_않으면_거르지_않는다() {
@@ -277,7 +279,7 @@ class PolicyMatchRepositoryTest {
         assertFalse(titlesFor("0013001").contains("T-JOB-MULTI"), "재직자");
     }
 
-    // ---------- 상세 조회 (D-027) ----------
+    // ---------- 상세 조회 ----------
 
     @Test
     void 상세_조회는_지원_내용을_준다() {
@@ -303,7 +305,7 @@ class PolicyMatchRepositoryTest {
         assertTrue(repository.findDetail(0).isEmpty());
     }
 
-    // ---------- 정렬 · 배지 (12/20, D-033) ----------
+    // ---------- 정렬 · 배지 ----------
 
     @Test
     void 마감일과_접수_시작일을_날짜로_준다() {
@@ -319,7 +321,7 @@ class PolicyMatchRepositoryTest {
 
     @Test
     void 나이_무관은_매칭과_같은_규칙으로_정한다() {
-        // D-015: 최소 · 최대가 모두 0 또는 없음이면 경계가 없다. age_limit_yn(Y/N)은 보지 않는다
+        // 최소 · 최대가 모두 0 이거나 없으면 경계가 없다. age_limit_yn(Y/N)은 보지 않는다
         assertTrue(find("T-NO-AGE-LIMIT", null).ageFree(), "Y 0/0");
         assertTrue(find("T-N-ZERO", null).ageFree(), "N 0/0");
         assertTrue(find("T-AGE-NULL", null).ageFree(), "값 없음");
@@ -387,16 +389,16 @@ class PolicyMatchRepositoryTest {
         for (String code : regionCodes) {
             jdbc.update("INSERT INTO policy_region (policy_id, region_code) VALUES (?, ?)", id, code);
         }
-        // D-027: 매칭은 policy_sido 를 본다. 정규화와 같은 규칙(코드 앞 두 자리)으로 채운다
+        // 매칭은 policy_sido 를 본다. 정규화와 같은 규칙(코드 앞 두 자리)으로 채운다
         jdbc.update("""
                 INSERT INTO policy_sido (policy_id, sido)
                 SELECT DISTINCT policy_id, LEFT(region_code, 2) FROM policy_region WHERE policy_id = ?
                 """, id);
-        // D-018: 결과에 나오려면 열린 탭의 칩이 하나는 있어야 한다. 기본은 주거 > 전월세
+        // 결과에 나오려면 열린 탭의 칩이 하나는 있어야 한다. 기본은 주거 > 전월세
         setChips(no, "housing.rent");
     }
 
-    /** 나이 · 소득 · 마감 조건이 없는 정책을 넣고 취업 상태 코드를 붙인다 */
+    /** 나이 · 소득 · 마감 조건이 없는 정책을 넣고 취업 상태 코드를 붙인다. */
     private void insertWithJobs(String no, String... jobCodes) {
         insert(no, "Y", 0, 0, "0043001", 0L, 0L, null, "99001");
         Long id = jdbc.queryForObject("SELECT id FROM policy WHERE policy_no = ?", Long.class, no);
@@ -405,7 +407,7 @@ class PolicyMatchRepositoryTest {
         }
     }
 
-    /** 정책의 분류(칩)를 주어진 값으로 바꾼다. 아무것도 안 주면 분류 없음 */
+    /** 정책의 분류(칩)를 주어진 값으로 바꾼다. 아무것도 주지 않으면 분류 없음. */
     private void setChips(String no, String... chipCodes) {
         Long id = jdbc.queryForObject("SELECT id FROM policy WHERE policy_no = ?", Long.class, no);
         jdbc.update("DELETE FROM policy_category WHERE policy_id = ?", id);

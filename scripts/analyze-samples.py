@@ -1,4 +1,4 @@
-"""새 데이터원 4개 응답 원본(samples/)의 칸별 분포를 센다 (12/5, docs/sources/*.md 의 숫자 출처).
+"""새 데이터원 4개 응답 원본(samples/)의 필드별 분포를 센다 (docs/sources/*.md 에 적은 숫자의 출처).
 
 사용: 리포 폴더에서  python3 scripts/analyze-samples.py [기준일 YYYY-MM-DD]
   원본은 scripts/fetch-samples.sh 로 받는다. 기준일(기본 2026-11-25 = 수집일)로 마감까지 남은 날을 계산한다.

@@ -30,18 +30,20 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 알림 구독 ② 주간 요약 · 수신거부 · 미확인 파기 (D-032 "12/27 추가", 완료 기준: 테스트 메일 수신 · 수신거부 1클릭).
+ * 알림 구독의 주간 요약 · 수신거부 · 미확인 신청 파기. 기준: 테스트 메일 수신, 수신거부 1클릭.
  *
- *  - 진짜 Resend 대신 가짜 발송기(FakeEmailConfig). 예약은 꺼져 있고(build.gradle) run() · purge() 를 직접 부른다.
- *  - 맥의 로컬 DB 에 진짜 구독 줄이 있을 수 있어, 테스트마다 subscription 을 비우고 시작한다(트랜잭션이라 끝나면 되돌아감).
- *  - 정책은 시험용 시도 '97' 에만 둔다 — 실제 데이터가 결과에 섞이지 않는다.
+ *  - 실제 Resend 대신 가짜 발송기(FakeEmailConfig)를 쓴다. 예약은 꺼져 있고(build.gradle) run() · purge() 를 직접 부른다.
+ *  - 로컬 DB 에 실제 구독 행이 있을 수 있어, 테스트마다 subscription 을 비우고 시작한다(트랜잭션이라 끝나면 롤백).
+ *  - 정책은 시험용 시도 '97' 에만 둔다. 실제 데이터가 결과에 섞이지 않는다.
+ *
+ * 배경: docs/decisions.md D-032
  */
 @SpringBootTest(properties = "admin.token=test-token")
 @Import(FakeEmailConfig.class)
 @Transactional
 class SubscriptionDigestTest {
 
-    static final String TOKEN = "unsubTokenForDigestTest_0123456789abcdefABC";   // 43자 (unsubscribe_token 은 CHAR(43))
+    static final String TOKEN = "unsubTokenForDigestTest_0123456789abcdefABC";   // 43자(unsubscribe_token 은 CHAR(43))
 
     @Autowired WebApplicationContext context;
     @Autowired JdbcTemplate jdbc;
@@ -59,7 +61,7 @@ class SubscriptionDigestTest {
         jdbc.update("DELETE FROM subscription");
         jdbc.update("INSERT INTO region (code, sido, name) VALUES ('97001', '97', '시험구')");
         insertPolicy("T-DG-NEW", "T-DG 새 정책", "'2099-12-31'", 0);
-        // 마감일은 자바의 한국 날짜로 정한다: CI 의 MySQL 은 UTC 라 CURDATE() 가 한국 날짜와 하루 다를 수 있다(새벽 0 ~ 9시)
+        // 마감일은 자바의 한국 날짜로 정한다. CI 의 MySQL 은 UTC 라 CURDATE() 가 한국 날짜와 하루 다를 수 있다(새벽 0 ~ 9시)
         insertPolicy("T-DG-CLOSE", "T-DG 마감 임박", "'" + LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(3) + "'", 30);
         insertPolicy("T-DG-OLD", "T-DG 오래된 정책", "'2099-12-31'", 30);
         jdbc.update("""
@@ -68,7 +70,7 @@ class SubscriptionDigestTest {
                 """, TOKEN);
     }
 
-    /** 25세 · 시도 97 에 나오는 정책. createdDaysAgo 만큼 전에 처음 들어온 것으로 만든다 */
+    /** 25세 · 시도 97 에 나오는 정책을 넣는다. createdDaysAgo 일 전에 처음 들어온 것으로 만든다. */
     private void insertPolicy(String no, String title, String endDateSql, int createdDaysAgo) {
         jdbc.update("""
                 INSERT INTO policy (policy_no, title, age_limit_yn, min_age, max_age, earn_cnd_se_cd, view_count,

@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * 의견 보내기 → 관리 목록 → 처리 완료(이메일 삭제)까지 HTTP 로 관통한다 (D-024).
+ * 의견 보내기 → 관리 목록 → 처리 완료(이메일 삭제)까지 HTTP 로 끝까지 확인한다.
  * 테스트마다 다른 IP 로 보내 도배 방지 한도(10분 3번)가 다른 테스트에 걸리지 않게 한다.
  */
 @SpringBootTest(properties = "admin.token=test-token")

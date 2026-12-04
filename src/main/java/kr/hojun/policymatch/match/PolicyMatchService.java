@@ -8,12 +8,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 입력 검증 → (결과 캐시) → 매칭 실행.
- * 검증을 SQL 앞에서 하는 이유: 잘못된 값이 SQL 까지 가면 오류 없이 틀린 답이 나올 수 있다
- * (9/25 실측: 문자열 "NULL" 이 0 으로 바뀌어 '충족'이 나옴).
+ * 정책 매칭 요청을 처리한다: 입력 검증 → 결과 캐시 확인 → DB 매칭.
  *
- * 12/17 결과 캐시: 형식 검증(DB 를 쓰지 않음)을 먼저 하고, 캐시에 같은 조건의 결과가 있으면 DB 를 부르지 않는다.
- * 시도 코드가 실제로 있는지(DB 조회)는 캐시에 없을 때만 본다 — 캐시에 있는 결과는 이미 그 확인을 통과한 것이다.
+ *  - 검증은 SQL 실행 전에 한다. 잘못된 값이 SQL 로 넘어가면 오류 없이 틀린 결과가 나올 수 있다
+ *    (실제 사례: 문자열 "NULL" 이 0 으로 바뀌어 소득 조건이 '충족'으로 나옴).
+ *  - 형식 검증(DB 안 씀)을 먼저 하고, 캐시에 같은 조건의 결과가 있으면 DB 를 부르지 않는다.
+ *  - 시도 코드 존재 확인(DB 조회)은 캐시에 없을 때만 한다. 캐시에 있는 결과는 이미 이 확인을 통과했다.
+ *
+ * 배경: docs/decisions.md D-027
  */
 @Service
 public class PolicyMatchService {
@@ -24,7 +26,7 @@ public class PolicyMatchService {
     private final PolicyMatchRepository repository;
     private final MatchResultCache cache;
 
-    /** 캐시 없이. 스프링 없이 검증만 보는 단위 테스트가 쓴다. */
+    /** 캐시 없이 만든다. 스프링 없이 검증만 확인하는 단위 테스트용. */
     public PolicyMatchService(PolicyMatchRepository repository) {
         this(repository, MatchResultCache.disabled());
     }
@@ -44,22 +46,22 @@ public class PolicyMatchService {
         return new MatchResponse(policies.size(), policies);
     }
 
-    /** 정책 하나의 상세 (D-027). 없거나 비활성이면 404 */
+    /** 정책 하나의 상세. 없거나 비활성이면 404. */
     public PolicyDetail detail(long id) {
         return repository.findDetail(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "정책을 찾을 수 없습니다: " + id));
     }
 
     /**
-     * 조건 검증 전체 — 형식(DB 없음) + 시도 코드가 실제로 있는지(DB). 틀리면 400.
-     * 알림 구독(D-032, 12/26)이 검색과 같은 규칙으로 조건을 받으려고 부른다.
+     * 조건 전체를 검증한다: 형식(DB 안 씀) + 시도 코드 존재 여부(DB 조회). 틀리면 400.
+     * 알림 구독이 검색과 같은 규칙으로 조건을 받으려고 호출한다.
      */
     public void validateConditions(MatchRequest request) {
         validateInput(request);
         requireKnownSido(request.sido());
     }
 
-    /** 형식 검증. DB 를 쓰지 않는다. */
+    /** 형식만 검증한다. DB 를 쓰지 않는다. */
     void validateInput(MatchRequest request) {
         if (request == null) {
             throw badRequest("요청 본문이 비어 있습니다.");
@@ -88,7 +90,7 @@ public class PolicyMatchService {
         }
     }
 
-    /** 시도 코드가 region 표에 있는가 (DB 조회). */
+    /** 시도 코드가 region 테이블에 있는지 확인한다(DB 조회). */
     private void requireKnownSido(String sido) {
         if (!repository.sidoExists(sido)) {
             throw badRequest("존재하지 않는 시도 코드입니다: " + sido);

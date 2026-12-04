@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 응답 시간 측정 (11/16 · D-027 근거). 같은 요청을 N번 보내 구간별 중앙값(p50) · p95 를 밀리초로 낸다.
+# 응답 시간 측정 (D-027 근거). 같은 요청을 N번 보내 구간별 중앙값(p50) · p95 를 밀리초로 낸다.
 #   사용: scripts/measure.sh <URL> [요청 본문 JSON 파일] [횟수, 기본 30]
 #   본문 파일을 주면 POST(JSON), 안 주면 GET.
 #   예: scripts/measure.sh https://chajaga.com/api/v1/policies/match scripts/match-25-seoul.json

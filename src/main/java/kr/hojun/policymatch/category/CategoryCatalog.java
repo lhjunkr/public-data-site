@@ -9,13 +9,15 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * 묶음표(CategoryProperties)를 조회하기 쉬운 형태로 바꿔 들고 있는다 (D-018).
+ * 분류 묶음표(CategoryProperties)를 조회하기 쉬운 형태로 바꿔 들고 있는다.
  *
  *  - 칩 코드는 "탭.칩" 형태다. 예: housing.rent
  *  - 원본 중분류 이름을 비교할 때 공백과 가운뎃점(·, ･, ・, ‧)을 무시한다.
- *    원본에 두 종류의 가운뎃점이 섞여 있어 글자 그대로 비교하면 같은 이름을 놓친다.
+ *    원본에 여러 종류의 가운뎃점이 섞여 있어 글자 그대로 비교하면 같은 이름을 놓친다.
  *  - 묶음표가 잘못되면(같은 중분류를 두 칩에 넣음, 칩 코드 중복, 열린 탭 없음) 앱이 뜰 때 바로 실패한다.
- *    잘못된 설정으로 조용히 정책이 사라지는 것보다 배포가 실패하는 편이 안전하다.
+ *    잘못된 설정 때문에 정책이 조용히 사라지는 것보다 배포가 실패하는 편이 안전하다.
+ *
+ * 배경: docs/decisions.md D-018
  */
 @Component
 public class CategoryCatalog {
@@ -40,7 +42,7 @@ public class CategoryCatalog {
                 if (!chipCodes.add(code)) {
                     throw new IllegalStateException("칩 코드가 중복됐습니다: " + code);
                 }
-                // 정규화기가 직접 붙이는 칩(예: housing.public, 12/12)은 원본 중분류가 없다. YAML 의 빈 목록이 null 로 와도 받는다
+                // 정규화기가 직접 붙이는 칩(예: housing.public)은 원본 중분류가 없다. YAML 의 빈 목록이 null 로 와도 받는다
                 for (String medium : chip.mediums() == null ? List.<String>of() : chip.mediums()) {
                     String previous = byMedium.put(key(medium), code);
                     if (previous != null) {
@@ -88,20 +90,20 @@ public class CategoryCatalog {
         return unmapped;
     }
 
-    /** 열린 탭에 속한 칩 코드 (설정 순서). 매칭 결과는 이 칩을 하나라도 가진 정책만 낸다. */
+    /** 열린 탭에 속한 칩 코드(설정 순서). 매칭 결과는 이 칩을 하나라도 가진 정책만 낸다. */
     public List<String> openChipCodes() {
         return openChipCodes;
     }
 
     /**
-     * 닫힌 탭까지 포함한 모든 칩 코드 (설정 순서). 정규화기가 붙일 칩이 묶음표에 있는지 앱이 뜰 때 확인하는 데 쓴다.
-     * 화면 편입 전에 데이터부터 넣는 출처(잡알리오, 12/13 → 12/15)는 닫힌 탭의 칩을 붙이기 때문이다.
+     * 닫힌 탭까지 포함한 모든 칩 코드(설정 순서). 정규화기가 붙일 칩이 묶음표에 있는지 앱이 뜰 때 확인하는 데 쓴다.
+     * 화면에 열기 전에 데이터부터 쌓는 출처(예: 잡알리오)는 닫힌 탭의 칩을 붙이기 때문이다.
      */
     public List<String> allChipCodes() {
         return allChipCodes;
     }
 
-    /** 화면에 보일 탭 (설정 순서) */
+    /** 화면에 보일 탭(설정 순서). */
     public List<CategoryProperties.Tab> openTabs() {
         return openTabs;
     }

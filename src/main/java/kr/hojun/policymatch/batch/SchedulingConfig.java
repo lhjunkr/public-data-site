@@ -21,15 +21,17 @@ import org.springframework.scheduling.support.CronExpression;
 import org.springframework.scheduling.support.CronTrigger;
 
 /**
- * 예약 작업을 켜고(D-020), 출처별 매일 갱신을 설정대로 예약한다(12/16).
+ * 예약 작업을 켜고, 출처별 매일 갱신을 설정대로 예약한다.
  *
- *  - 출처마다 시각을 따로 둔다(batch.crons.출처=cron). 수집 · 정규화 잠금은 하나라(PolicyBatch) 같은 시각이면 뒤의 것이 건너뛴다.
+ *  - 출처마다 시각을 따로 둔다(batch.crons.출처=cron). 수집 · 정규화 잠금은 하나라(PolicyBatch) 시각이 겹치면 뒤의 것이 건너뛴다.
  *    그래서 시각을 겹치지 않게 띄운다. 한 출처가 실패해도 다른 출처는 제 시각에 따로 돈다.
- *  - 새 출처를 매일 갱신에 넣을 때는 설정 한 줄만 더한다. 코드는 고치지 않는다.
- *  - 설정이 잘못되면(없는 출처 코드, 읽을 수 없는 cron) 앱이 뜰 때 실패한다. 조용히 그 출처만 매일 갱신이 빠지는 것보다 낫다.
- *  - 시간대를 Asia/Seoul 로 못 박는다. 서버 시간대 설정이 바뀌어도 한국 시간 기준으로 돈다.
- *  - 스프링 기본 스케줄러는 스레드 1개다. 출처별 작업과 의견 정리(D-024, 04:30)가 한 줄로 차례로 돈다.
- *    가장 긴 온통청년도 2분 안이라(실측) 시각을 몇 분씩 띄워 두면 서로 밀리지 않는다.
+ *  - 새 출처를 매일 갱신에 넣을 때는 설정 한 줄만 추가한다. 코드는 고치지 않는다.
+ *  - 설정이 잘못되면(없는 출처 코드, 읽을 수 없는 cron) 앱이 뜰 때 실패한다. 그 출처만 조용히 빠지는 것보다 낫다.
+ *  - 시간대를 Asia/Seoul 로 고정한다. 서버 시간대 설정이 바뀌어도 한국 시간 기준으로 돈다.
+ *  - 스프링 기본 스케줄러는 스레드가 1개라, 출처별 작업과 의견 정리(04:30)가 한 줄로 차례로 돈다.
+ *    가장 오래 걸리는 온통청년도 2분 안에 끝나므로(실측) 시각을 몇 분씩 띄워 두면 서로 밀리지 않는다.
+ *
+ * 배경: docs/decisions.md D-020
  */
 @Configuration
 @EnableScheduling
@@ -61,8 +63,8 @@ public class SchedulingConfig implements SchedulingConfigurer {
     }
 
     /**
-     * 설정(출처 코드 → cron)을 예약 목록으로 바꾼다. "-" 인 출처는 뺀다. 다음 실행 시각 순으로 정렬한다.
-     * 없는 출처 코드면 UnknownSourceException, 읽을 수 없는 cron 이면 IllegalArgumentException 으로 앱이 뜨지 않는다.
+     * 설정(출처 코드 → cron)을 예약 목록으로 바꾼다. "-" 인 출처는 빼고, 하루 중 실행 시각 순으로 정렬한다.
+     * 없는 출처 코드면 UnknownSourceException, 읽을 수 없는 cron 이면 IllegalArgumentException 을 던져 앱이 뜨지 않는다.
      */
     static List<Planned> plan(Map<String, String> crons) {
         Map<Source, String> bySource = new EnumMap<>(Source.class);
@@ -88,7 +90,7 @@ public class SchedulingConfig implements SchedulingConfigurer {
             return new CronTrigger(cron, SEOUL);
         }
 
-        /** 정렬 · 겹침 확인용: 하루 중 몇 초째에 도는가(자정 직후 첫 실행 기준). */
+        /** 정렬 · 겹침 확인용: 하루 중 몇 초째에 실행되는지(자정 직후 첫 실행 기준). */
         int secondOfDay() {
             LocalDateTime next = CronExpression.parse(cron).next(LocalDate.of(2026, 1, 5).atStartOfDay());
             return next == null ? Integer.MAX_VALUE : next.toLocalTime().toSecondOfDay();

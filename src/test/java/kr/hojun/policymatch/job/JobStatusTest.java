@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-/** 취업 상태 선택지가 공식 코드표(jobCd 0013001~0013010)와 맞는지 본다 (D-021). */
+/** 취업 상태 선택지가 공식 코드표(jobCd 0013001~0013010)와 맞는지 확인한다. (D-021) */
 class JobStatusTest {
 
     @Test

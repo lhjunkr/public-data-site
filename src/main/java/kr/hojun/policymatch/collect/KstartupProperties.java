@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "kstartup.api")
 public class KstartupProperties {
 
-    /** 지원사업 공고 기능. Service02 는 기능 이름 끝도 02 다(…01 은 옛 버전, 12/5). */
+    /** 지원사업 공고 API 주소. Service02 는 기능 이름 끝도 02 다(…01 은 옛 버전). */
     private String baseUrl = "https://apis.data.go.kr/B552735/kisedKstartupService02/getAnnouncementInformation02";
     private int perPage = 100;
 

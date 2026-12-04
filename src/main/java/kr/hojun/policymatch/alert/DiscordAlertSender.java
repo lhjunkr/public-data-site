@@ -16,20 +16,22 @@ import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 디스코드 웹훅으로 알림을 보낸다 (D-026).
+ * 디스코드 웹훅으로 알림을 보낸다.
  *
- *  ① 설정 없으면 꺼짐 — alert.webhook-url 이 비어 있으면 보내지 않는다. 맥 · CI · 테스트가 실제로 보내지 않게 한다.
- *     AdminToken 은 비면 503 으로 막지만, 알림은 부가 기능이라 조용히 넘어간다.
- *  ② 실패해도 본 작업 계속 — 예외를 밖으로 던지지 않고 로그만 남긴다.
- *  ③ 타임아웃 — 연결 2초, 읽기 3초. 디스코드가 응답하지 않아도 요청이 붙잡히지 않는다.
- *  로그에 예외 메시지를 그대로 남기지 않는다. 연결 오류 메시지에는 웹훅 URL(토큰 포함)이 들어 있다.
+ *  1. 설정이 없으면 꺼진다: alert.webhook-url 이 비어 있으면 보내지 않는다. 맥 · CI · 테스트에서 실제 발송을 막는다.
+ *     (AdminToken 은 설정이 없으면 503 으로 막지만, 알림은 부가 기능이라 조용히 넘어간다.)
+ *  2. 실패해도 본 작업은 계속된다: 예외를 밖으로 던지지 않고 로그만 남긴다.
+ *  3. 타임아웃: 연결 2초, 읽기 3초. 디스코드가 응답하지 않아도 요청이 묶이지 않는다.
+ *  4. 로그에 예외 메시지를 그대로 남기지 않는다. 연결 오류 메시지에 웹훅 URL(토큰 포함)이 들어 있기 때문이다.
+ *
+ * 배경: docs/decisions.md D-026
  */
 @Component
 public class DiscordAlertSender implements AlertSender {
 
     private static final Logger log = LoggerFactory.getLogger(DiscordAlertSender.class);
 
-    /** 디스코드 메시지 한 개의 상한은 2,000자. 여유를 둔다 */
+    /** 디스코드 메시지 하나의 상한은 2,000자. 여유를 두고 자른다. */
     private static final int MAX_LENGTH = 1900;
 
     private final String webhookUrl;

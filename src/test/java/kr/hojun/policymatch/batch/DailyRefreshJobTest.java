@@ -19,8 +19,10 @@ import kr.hojun.policymatch.normalize.PolicyNormalizer;
 import org.junit.jupiter.api.Test;
 
 /**
- * 매일 갱신이 언제 알림을 보내는가 (D-026), 출처별로 도는가 (12/16).
- * 진짜 수집 · 정규화 대신 정해진 대로 성공하거나 실패하는 가짜 PolicyBatch, 진짜 디스코드 대신 가짜 알림을 쓴다.
+ * 매일 갱신이 언제 알림을 보내는지, 출처별로 실행되는지 확인한다.
+ * 실제 수집 · 정규화 대신 정해진 대로 성공하거나 실패하는 가짜 PolicyBatch 를, 실제 디스코드 대신 가짜 알림을 쓴다.
+ *
+ * 배경: docs/decisions.md D-019 · D-026
  */
 class DailyRefreshJobTest {
 
@@ -50,7 +52,7 @@ class DailyRefreshJobTest {
 
     @Test
     void 출처를_안_주면_온통청년을_갱신한다() {
-        // 12/16 이전 이름(run())을 남겼다. 관리 API · 기존 호출과 같은 동작
+        // 출처별 예약이 생기기 전부터 있던 run() 도 그대로 동작한다
         FakeBatch batch = new FakeBatch(() -> OK);
         new DailyRefreshJob(batch, alert).run();
 
@@ -59,7 +61,7 @@ class DailyRefreshJobTest {
 
     @Test
     void 실패_알림에_어느_출처인지_적는다() {
-        // 한 출처만 실패하면 그 출처만 어제 데이터로 남는다. 알림만 보고 어느 것을 볼지 알아야 한다
+        // 한 출처만 실패하면 그 출처만 어제 데이터로 남는다. 알림만 보고 어느 출처를 봐야 할지 알 수 있어야 한다
         runWith(Source.CLEANEYE, () -> {
             throw new ExternalApiException(Source.CLEANEYE, "API 응답 오류 (sidoCd=007001) resultCode=99");
         });
@@ -73,7 +75,7 @@ class DailyRefreshJobTest {
 
     @Test
     void 대량_비활성_알림의_강제_반영_주소에_출처를_넣는다() {
-        // 출처를 빼고 부르면 온통청년(youth)이 강제 반영된다. 복사해서 그대로 부를 수 있게 출처를 넣는다
+        // 출처를 빼고 부르면 온통청년(youth)이 강제 반영된다. 알림의 명령을 복사해 그대로 쓸 수 있게 출처를 넣는다
         runWith(Source.ALIO, () -> {
             throw new MassDeactivationException(Source.ALIO, 570, 108, 57);
         });
@@ -97,7 +99,7 @@ class DailyRefreshJobTest {
 
     @Test
     void 알림에_온통청년_인증키를_넣지_않는다() {
-        // 연결 오류 메시지에는 요청 주소가 통째로 들어 있다 (실제 RestClient 오류 모양)
+        // 연결 오류 메시지에는 요청 주소가 통째로 들어 있다(실제 RestClient 오류 형식)
         runWith(() -> {
             throw new YouthApiException("API 호출 실패 (page=31, 시도=3) ResourceAccessException: "
                     + "I/O error on GET request for \"https://www.youthcenter.go.kr/go/ythip/getPlcy"
@@ -110,7 +112,7 @@ class DailyRefreshJobTest {
 
     @Test
     void 알림에_공공데이터포털_인증키를_넣지_않는다() {
-        // 12/9: K-Startup 부터 쓰는 공공데이터포털 키(serviceKey=…). 12/16 매일 갱신에 붙기 전에 미리 막아 둔다
+        // 공공데이터포털 키(serviceKey=…)도 알림에서 가린다
         runWith(() -> {
             throw new ExternalApiException(Source.KSTARTUP, "API 호출 실패 (page=2, 시도=3) ResourceAccessException: "
                     + "I/O error on GET request for \"https://apis.data.go.kr/B552735/kisedKstartupService02"
@@ -123,7 +125,7 @@ class DailyRefreshJobTest {
 
     @Test
     void 대량_비활성으로_멈추면_건수와_강제_반영_방법을_알린다() {
-        // D-019 "12/8 추가": 사람이 원본을 확인하고 정해야 하므로 일반 실패와 다른 글을 보낸다
+        // 대량 비활성은 사람이 원본을 확인하고 정해야 하므로 일반 실패와 다른 문구를 보낸다
         runWith(() -> {
             throw new MassDeactivationException(Source.YOUTH, 3994, 1997, 399);
         });
@@ -153,13 +155,13 @@ class DailyRefreshJobTest {
         assertEquals(0, alert.sent.size());
     }
 
-    /** 수집 · 정규화를 하지 않고 정해진 대로 성공하거나 실패한다 */
+    /** 수집 · 정규화를 하지 않고 정해진 대로 성공하거나 실패한다. */
     private static class FakeBatch extends PolicyBatch {
         private final Supplier<RefreshResult> behavior;
         final List<Source> called = new ArrayList<>();
 
         FakeBatch(Supplier<RefreshResult> behavior) {
-            // 배치는 온통청년 수집기 · 정규화기가 있어야 만들어진다(12/9 · 12/10). 이 가짜는 refresh 만 쓰므로 빈 껍데기를 넘긴다
+            // 배치는 온통청년 수집기 · 정규화기가 있어야 만들어진다. 이 가짜는 refresh 만 쓰므로 빈 껍데기를 넘긴다
             super(List.of(new PolicyCollector(null, null, null, null)), List.of(new PolicyNormalizer(null, null, null, null)));
             this.behavior = behavior;
         }

@@ -10,8 +10,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 검색 → 캐시 → DB 의 연결 (D-027 12/17). 완료 기준 "같은 조건의 두 번째 요청은 DB 조회 없이 응답".
- * 저장소(DB 입구)를 부른 횟수를 메서드마다 센다 — 0 이면 그 요청은 DB 를 쓰지 않았다.
+ * 검색 → 캐시 → DB 의 연결을 확인한다. 기준: 같은 조건의 두 번째 요청은 DB 조회 없이 응답한다.
+ * 저장소(DB 입구)를 부른 횟수를 메서드마다 센다. 0 이면 그 요청은 DB 를 쓰지 않은 것이다.
+ *
+ * 배경: docs/decisions.md D-027
  */
 class PolicyMatchServiceCacheTest {
 

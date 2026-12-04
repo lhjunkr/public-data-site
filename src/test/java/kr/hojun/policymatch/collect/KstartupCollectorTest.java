@@ -18,14 +18,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * K-Startup 수집기 (12/9). 실제 API 대신 정해진 응답을 돌려주는 가짜 클라이언트를 쓰고, DB 는 실제 MySQL 에 쓴 뒤 롤백한다.
+ * K-Startup 수집기. 실제 API 대신 정해진 응답을 돌려주는 가짜 클라이언트를 쓰고, DB 는 실제 MySQL 에 쓴 뒤 롤백한다.
  */
 @SpringBootTest
 @Transactional
 class KstartupCollectorTest {
 
     private static final int PER_PAGE = 2;
-    /** 실제 응답처럼 지난 공고까지 합친 전체 건수는 늘 크다(12/5: 30,656) */
+    /** 실제 응답처럼, 지난 공고까지 합친 전체 건수는 항상 크다(실측 30,656). */
     private static final int TOTAL_COUNT = 30656;
 
     @Autowired JdbcTemplate jdbc;
@@ -108,7 +108,7 @@ class KstartupCollectorTest {
 
     @Test
     void 온통청년의_마지막_성공_수집_시각을_바꾸지_않는다() {
-        // 화면의 "정책 정보 기준 시각"과 온통청년 정규화 기준은 youth 의 마지막 성공 수집이다(D-029)
+        // 화면의 "정책 정보 기준 시각"과 온통청년 정규화 기준은 youth 의 마지막 성공 수집이다
         Optional<String> youthBefore = runs.lastSuccessStartedAt(Source.YOUTH);
 
         collector(fake(5, 5, 0)).collectAll();
@@ -126,6 +126,8 @@ class KstartupCollectorTest {
     }
 
     /**
+     * 가짜 클라이언트를 만든다.
+     *
      * @param matchCount  API 가 알려주는 모집 중 건수
      * @param actualItems 실제로 돌려줄 건수. 이보다 뒤 페이지는 빈 목록이다
      * @param failAtPage  이 페이지에서 예외를 던진다. 0 이면 실패하지 않는다
@@ -140,7 +142,7 @@ class KstartupCollectorTest {
         return jdbc.queryForMap("SELECT source, status, tot_count, items_seen FROM collect_run ORDER BY id DESC LIMIT 1");
     }
 
-    /** 실제 K-Startup 응답 모양(currentCount · data · matchCount · page · perPage · totalCount)을 흉내 낸다. */
+    /** 실제 K-Startup 응답 형식(currentCount · data · matchCount · page · perPage · totalCount)을 흉내 낸다. */
     static class FakeClient extends DataGoKrClient {
 
         final List<Map<String, String>> requests = new ArrayList<>();

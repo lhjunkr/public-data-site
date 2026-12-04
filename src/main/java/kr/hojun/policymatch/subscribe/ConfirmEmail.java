@@ -8,13 +8,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * 구독 확인 메일 (D-032).
+ * 구독 확인 메일.
  *
  *  - 링크는 확인 페이지 주소의 # 뒤에 토큰을 붙인다: https://chajaga.com/subscribe-confirm.html#t=토큰
- *    # 뒤는 브라우저가 서버로 보내지 않아 요청 줄 · 접속 기록에 토큰이 남지 않는다(D-034 와 같은 자리).
- *  - 링크를 여는 것만으로는 구독되지 않는다. 확인 페이지의 버튼을 눌러야 POST 가 간다 — 메일 보안 프로그램이
- *    메일 속 링크를 미리 열어 보는(GET) 것만으로 구독이 켜지면 '확인 링크를 클릭해야만 구독 활성'이 깨진다.
- *  - 선택 항목(연소득 · 취업 상태)은 값을 쓰지 않고 '입력함'만 쓴다. 메일 본문은 발송 업체 기록에 30일 남는다.
+ *    # 뒤는 브라우저가 서버로 보내지 않으므로 요청 줄 · 접속 기록에 토큰이 남지 않는다.
+ *  - 링크를 여는 것만으로는 구독되지 않는다. 확인 페이지의 버튼을 눌러야 POST 가 간다.
+ *    메일 보안 프로그램이 메일 속 링크를 미리 열어 보는(GET) 것만으로 구독이 켜지면 '직접 확인해야만 구독' 원칙이 깨진다.
+ *  - 선택 항목(연소득 · 취업 상태)은 값을 쓰지 않고 '입력함'만 쓴다. 메일 본문은 발송 업체 기록에 30일 남기 때문이다.
+ *
+ * 배경: docs/decisions.md D-032 · D-034
  */
 @Component
 public class ConfirmEmail {
@@ -64,7 +66,7 @@ public class ConfirmEmail {
         return new OutgoingEmail(to, SUBJECT, text, html);
     }
 
-    /** 예: "25세 · 서울 · 연소득 입력함 · 취업 상태 선택 안 함" */
+    /** 조건 요약 문구. 예: "25세 · 서울 · 연소득 입력함 · 취업 상태 선택 안 함" */
     String conditionText(MatchRequest c) {
         String sido = sidoName(c.sido());
         return c.age() + "세 · " + sido
@@ -72,7 +74,7 @@ public class ConfirmEmail {
                 + " · 취업 상태 " + (c.job() == null ? "선택 안 함" : "선택함");
     }
 
-    /** 시도 코드 → 화면 이름(설정 application.yml 의 첫 이름). 설정에 없으면 코드 그대로 */
+    /** 시도 코드 → 화면 이름(application.yml 설정의 첫 번째 이름). 설정에 없으면 코드 그대로. */
     String sidoName(String code) {
         return sidoNames.displayName(code).orElse(code);
     }

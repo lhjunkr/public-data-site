@@ -25,8 +25,10 @@ import kr.hojun.policymatch.normalize.SourceNormalizer;
 import org.junit.jupiter.api.Test;
 
 /**
- * 매일 갱신의 순서와 동시 실행 방지 (D-020).
+ * 매일 갱신의 실행 순서와 동시 실행 방지를 확인한다.
  * DB 와 외부 API 없이, 정해진 대로 움직이는 가짜 수집기 · 정규화기로 PolicyBatch 의 규칙만 확인한다.
+ *
+ * 배경: docs/decisions.md D-020
  */
 class PolicyBatchTest {
 
@@ -45,7 +47,7 @@ class PolicyBatchTest {
 
     @Test
     void 수집이_실패하면_정규화하지_않는다() {
-        // 10/30 사고: 수집이 9페이지에서 실패했는데 정규화를 돌려 정상 정책이 비활성됐다
+        // 실제 사고 재현: 수집이 9페이지에서 실패했는데 정규화를 돌려 정상 정책이 비활성됐었다
         FakeNormalizer normalizer = new FakeNormalizer();
         PolicyBatch batch = new PolicyBatch(List.of(new FakeCollector(() -> {
             throw new YouthApiException("9페이지 400");
@@ -69,7 +71,7 @@ class PolicyBatchTest {
 
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
-            // refresh 가 출처별로 겹쳐 있어(12/10) 메서드 참조 대신 람다로 쓴다. 메서드 참조는 Callable · Runnable 중 고르지 못한다
+            // refresh 가 오버로드돼 있어 메서드 참조 대신 람다로 쓴다. 메서드 참조로는 Callable · Runnable 중 하나를 고르지 못한다
             Future<RefreshResult> daily = pool.submit(() -> batch.refresh());
             assertTrue(collecting.await(5, TimeUnit.SECONDS), "자동 갱신이 수집 중인 상태");
 
@@ -102,7 +104,7 @@ class PolicyBatchTest {
 
     @Test
     void 강제_정규화는_상한을_보지_않는_경로로만_간다() {
-        // D-019 "12/8 추가": force=true 일 때만 상한 없이 반영한다. 기본 정규화 · 수집+정규화는 상한을 본다
+        // force=true 일 때만 상한 없이 반영한다. 기본 정규화 · 수집+정규화는 상한을 확인한다
         FakeNormalizer normalizer = new FakeNormalizer();
         PolicyBatch batch = new PolicyBatch(List.of(new FakeCollector(() -> COLLECTED)), List.of(normalizer));
 
@@ -116,7 +118,7 @@ class PolicyBatchTest {
 
     @Test
     void 출처를_고르면_그_출처의_수집기만_돈다() {
-        // 12/9: K-Startup 수집은 원본만 받는다. 온통청년 수집 · 정규화는 돌지 않는다
+        // K-Startup 수집은 원본만 받는다. 온통청년 수집 · 정규화는 돌지 않는다
         FakeNormalizer normalizer = new FakeNormalizer();
         AtomicInteger youthCalls = new AtomicInteger();
         FakeSourceCollector kstartup = new FakeSourceCollector(Source.KSTARTUP);
@@ -142,7 +144,7 @@ class PolicyBatchTest {
 
     @Test
     void 같은_출처의_수집기가_둘이면_앱이_뜨지_않는다() {
-        // 어느 쪽이 불릴지 모르는 상태로 운영되느니 시작할 때 실패시킨다
+        // 어느 쪽이 불릴지 모르는 상태로 운영하느니 시작할 때 실패시킨다
         List<SourceCollector> twice = List.of(new FakeCollector(() -> COLLECTED),
                 new FakeSourceCollector(Source.KSTARTUP), new FakeSourceCollector(Source.KSTARTUP));
 
@@ -158,7 +160,7 @@ class PolicyBatchTest {
 
     @Test
     void 출처를_골라_정규화하면_그_출처의_정규화기만_돈다() {
-        // 12/10: K-Startup 정규화는 온통청년 정규화를 부르지 않는다
+        // K-Startup 정규화는 온통청년 정규화를 부르지 않는다
         FakeNormalizer youth = new FakeNormalizer();
         FakeSourceNormalizer kstartup = new FakeSourceNormalizer(Source.KSTARTUP);
         PolicyBatch batch = new PolicyBatch(List.of(new FakeCollector(() -> COLLECTED)), List.of(youth, kstartup));
@@ -208,7 +210,7 @@ class PolicyBatchTest {
 
     // ---------- 가짜 ----------
 
-    // ---------- 정규화 완료 알림 (12/17 매칭 결과 캐시) ----------
+    // ---------- 정규화 완료 이벤트(매칭 결과 캐시 비우기) ----------
 
     @Test
     void 정규화가_성공하면_데이터가_바뀌었다고_알린다() {
@@ -237,7 +239,7 @@ class PolicyBatchTest {
 
     @Test
     void 수집이나_정규화가_실패하면_알리지_않는다() {
-        // 실패하면 데이터가 바뀌지 않았다(정규화는 되돌려짐, 수집 실패면 정규화를 안 돎) → 캐시를 비울 이유가 없다
+        // 실패하면 데이터가 바뀌지 않았다(정규화는 롤백되고, 수집이 실패하면 정규화는 돌지 않는다) → 캐시를 비울 이유가 없다
         List<Object> published = new ArrayList<>();
         PolicyBatch collectFails = new PolicyBatch(List.of(new FakeCollector(() -> {
             throw new YouthApiException("9페이지 400");

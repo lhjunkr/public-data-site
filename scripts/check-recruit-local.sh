@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 공공기관 채용 탭 로컬 확인 (12/15): 테스트 → 앱 실행 → 분류 API · 검색(서울 · 부산) · 상세 → 앱을 켜 둔 채 기다림
+# 공공기관 채용 탭 로컬 확인: 테스트 → 앱 실행 → 분류 API · 검색(서울 · 부산) · 상세 → 앱을 켜 둔 채 기다림
 #
 # 사용: 리포 폴더에서  bash scripts/check-recruit-local.sh
 #   먼저 Docker(MySQL)가 떠 있어야 하고, 8080 에 다른 앱이 없어야 한다.
-#   로컬 DB 에 잡알리오 · 지방공공기관 공고가 있어야 한다(11/28 check-alio-local.sh · check-cleaneye-local.sh 로 넣은 것).
+#   로컬 DB 에 잡알리오 · 지방공공기관 공고가 있어야 한다(check-alio-local.sh · check-cleaneye-local.sh 로 넣은 것).
 #   끝나면 앱을 켜 둔다 → 브라우저로 http://localhost:8080 화면을 확인한 뒤 이 창에서 Ctrl+C 로 끈다.
 #   결과는 화면과 build/check-recruit.txt 에 남는다(build/ 는 리포에 올라가지 않음).
 set -uo pipefail

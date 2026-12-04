@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
  */
 class PolicyDetailRateLimiterTest {
 
-    /** 테스트가 마음대로 앞으로 돌릴 수 있는 시계 */
+    /** 테스트가 마음대로 앞으로 돌릴 수 있는 시계. */
     static class MovableClock extends Clock {
         Instant now = Instant.parse("2026-11-24T03:00:00Z");
 

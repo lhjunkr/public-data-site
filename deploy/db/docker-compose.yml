@@ -16,17 +16,17 @@ services:
       - --innodb-buffer-pool-size=128M
       - --performance-schema=OFF
       - --max-connections=50
-    # 사설 IP 에만 연다. 보안 목록(10.0.0.0/16)과 함께 두 겹으로 막는다 (D-026, 9/15 의도와 맞춤)
+    # 사설 IP 에만 연다. 보안 목록(10.0.0.0/16)과 함께 두 겹으로 막는다 (D-026)
     ports:
       - "10.0.0.190:3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      # 컨테이너 안 MySQL 클라이언트(mysqldump · mysql · mysqladmin)가 읽는 접속 정보 (12/4).
+      # 컨테이너 안 MySQL 클라이언트(mysqldump · mysql · mysqladmin)가 읽는 접속 정보.
       # 비밀번호를 명령줄(-p)에 쓰면 ps 로 보이고 매번 경고가 남아서 옵션 파일로 옮겼다.
       # 이 파일은 서버의 ~/policy 에만 있고 리포에는 없다(.gitignore). 만드는 명령은 backup.sh 맨 위 설명 참고.
       # 파일이 없는 채로 기동하면 Docker 가 같은 이름의 빈 폴더를 만들어 접속이 실패하므로, 먼저 만든 뒤 올린다.
       - ./mysql-client.cnf:/root/.my.cnf:ro
-    # 컨테이너 출력(docker logs)이 끝없이 커지지 않게 10MB × 3개로 자른다 (12/18). 백업 기록은 ~/policy/backup.log 에 따로 남는다
+    # 컨테이너 출력(docker logs)이 끝없이 커지지 않게 10MB × 3개로 자른다. 백업 기록은 ~/policy/backup.log 에 따로 남는다
     logging:
       driver: json-file
       options:

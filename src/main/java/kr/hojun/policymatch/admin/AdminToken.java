@@ -8,11 +8,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 관리용 엔드포인트의 X-Admin-Token 확인 (수집 · 정규화 · 의견 관리가 함께 쓴다).
+ * 관리용 API 의 X-Admin-Token 헤더를 확인한다(수집 · 정규화 · 의견 관리 등이 함께 쓴다).
  *
- * 공개 URL 에 붙어 있으므로 토큰 없이는 실행되지 않게 한다. 서버에 토큰이 없으면 503, 틀리면 401.
- * 비교는 MessageDigest.isEqual 로 한다. 문자열 equals 는 앞 글자부터 다르면 바로 끝나서,
- * 응답 시간 차이로 토큰을 한 글자씩 맞혀 보는 공격(타이밍 공격)의 단서가 될 수 있다.
+ * 관리용 API 도 공개 URL 에 있으므로 토큰 없이는 실행되지 않게 막는다. 서버에 토큰 설정이 없으면 503, 틀리면 401.
+ * 비교는 MessageDigest.isEqual 로 한다. String.equals 는 앞 글자부터 다르면 바로 끝나서
+ * 응답 시간 차이로 토큰을 한 글자씩 알아내는 타이밍 공격의 단서가 될 수 있다.
  */
 @Component
 public class AdminToken {

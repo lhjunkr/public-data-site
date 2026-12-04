@@ -9,11 +9,14 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * 정책 상세 페이지(/p/{id}, 12/22)가 읽는 값.
+ * 정책 상세 페이지(/p/{id})가 읽는 데이터.
  *
- *  - 비활성 정책(선정 규칙에서 빠짐, D-014)은 내주지 않는다 → 페이지는 404. 매칭 목록 · 상세 API 와 같은 기준이다.
- *  - 마감이 지난 정책은 내준다. 공유된 링크가 마감 다음 날 404 가 되면 받은 사람이 이유를 모른다 → 페이지가 "마감"을 보여 준다.
- *  - 정책 하나 = 기본 키 조회 1번 + 칩 조회 1번. 매칭 SQL 처럼 무겁지 않다.
+ *  - 비활성 정책(선정 규칙에서 빠진 것)은 내주지 않는다 → 페이지는 404. 매칭 목록 · 상세 API 와 같은 기준이다.
+ *  - 마감이 지난 정책은 내준다. 공유된 링크가 마감 다음 날 404 가 되면 받은 사람이 이유를 모르기 때문이다.
+ *    대신 페이지가 "마감"을 보여 준다.
+ *  - 정책 하나당 기본 키 조회 1번 + 칩 조회 1번이라 매칭 SQL 처럼 무겁지 않다.
+ *
+ * 배경: docs/decisions.md D-014 · D-030
  */
 @Repository
 public class PolicyPageRepository {
@@ -28,7 +31,7 @@ public class PolicyPageRepository {
             WHERE id = :id AND active = TRUE
             """;
 
-    /** 열린 탭의 칩만. 매칭 결과(PolicyMatchRepository.CATEGORIES_SQL)와 같은 기준이다 */
+    /** 열린 탭의 칩만 읽는다. 매칭 결과(PolicyMatchRepository.CATEGORIES_SQL)와 같은 기준이다. */
     private static final String CHIPS_SQL = """
             SELECT category_code
             FROM policy_category
@@ -44,7 +47,7 @@ public class PolicyPageRepository {
         this.catalog = catalog;
     }
 
-    /** 없거나 비활성이면 빈 Optional */
+    /** 없거나 비활성이면 빈 Optional. */
     public Optional<PolicyPageRow> find(long id) {
         Optional<PolicyPageRow> row = jdbc.query(PAGE_SQL, new MapSqlParameterSource("id", id), (rs, rowNum) ->
                         new PolicyPageRow(

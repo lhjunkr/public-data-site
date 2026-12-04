@@ -19,7 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Resend 발송 요청 모양 (D-032, 12/26). 진짜 Resend 대신 이 컴퓨터에 가짜 서버를 띄워 받은 요청을 본다.
+ * Resend 발송 요청 형식. 실제 Resend 대신 로컬에 가짜 서버를 띄워 받은 요청을 확인한다.
  * Resend 문서: POST /emails · Authorization: Bearer {API 키} · {"from", "to": [...], "subject", "text", "html"}
  */
 class ResendEmailSenderTest {
@@ -121,7 +121,7 @@ class ResendEmailSenderTest {
 
     @Test
     void 연결이_안_되면_상태_0인_예외() {
-        // 127.0.0.1 의 1번 포트에는 아무것도 없어 연결이 바로 거부된다 (Resend 장애 흉내)
+        // 127.0.0.1 의 1번 포트에는 아무것도 없어 연결이 바로 거부된다(Resend 장애 흉내)
         EmailSendException e = assertThrows(EmailSendException.class,
                 () -> new ResendEmailSender("re_test_key", "http://127.0.0.1:1/emails", "noreply@mail.chajaga.com", mapper)
                         .send(mail()));

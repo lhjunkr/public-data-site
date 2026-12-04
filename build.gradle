@@ -22,12 +22,12 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.flywaydb:flyway-mysql'
-	// 매칭 결과 캐시 (D-027 12/17). 버전은 스프링 부트가 정한다
+	// 매칭 결과 캐시 (D-027). 버전은 스프링 부트가 정한다
 	implementation 'com.github.ben-manes.caffeine:caffeine'
-	// 정책 상세 페이지 /p/{id} (D-030 12/22). 미리보기 봇은 JS 를 돌리지 않으므로 서버가 OG 태그까지 채운 HTML 을 만든다.
+	// 정책 상세 페이지 /p/{id} (D-030). 미리보기 봇은 JS 를 돌리지 않으므로 서버가 OG 태그까지 채운 HTML 을 만든다.
 	// 템플릿의 th:text · th:content 는 값을 자동으로 이스케이프한다(제목에 < > 가 있어도 태그가 되지 않음)
 	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
-	// 카카오 로그인 (D-031 12/24). 스프링 시큐리티(spring-boot-starter-security)가 함께 들어온다.
+	// 카카오 로그인 (D-031). 스프링 시큐리티(spring-boot-starter-security)가 함께 들어온다.
 	// 스프링 부트 4 에서 이름이 바뀐 스타터다(옛 이름 spring-boot-starter-oauth2-client 는 사용 중단 예정)
 	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
 	runtimeOnly 'com.mysql:mysql-connector-j'
@@ -35,38 +35,38 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-thymeleaf-test'
-	// 보안 필터를 거치는 MockMvc 테스트(springSecurity() · csrf() · oauth2Login()) (D-031 12/24)
+	// 보안 필터를 거치는 MockMvc 테스트(springSecurity() · csrf() · oauth2Login())
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
-	// 테스트 중에는 예약 작업(매일 갱신 D-020 · 이메일 정리 D-024)을 끈다. 테스트가 그 시각에 돌아도 실제로 실행되지 않게 한다.
+	// 테스트 중에는 예약 작업(매일 갱신 · 의견 정리)을 끈다. 테스트가 그 시각에 돌아도 실제로 실행되지 않게 한다.
 	systemProperty 'batch.enabled', 'false'
 	systemProperty 'feedback.purge-cron', '-'
-	// 테스트는 디스코드로 알림을 보내지 않는다(D-026). 맥의 .env 에 URL 이 있어도 이 빈 값이 이긴다.
+	// 테스트는 디스코드로 알림을 보내지 않는다. 로컬 .env 에 URL 이 있어도 이 빈 값이 우선한다.
 	systemProperty 'alert.webhook-url', ''
-	// 매칭 결과 캐시를 끈다(D-027 12/17). 테스트가 DB 에 직접 넣은 정책은 정규화를 거치지 않아 캐시가 비워지지 않는다.
-	// 캐시 테스트(MatchResultCacheIntegrationTest)는 @SpringBootTest(properties) 로 다시 켠다 — 그쪽이 이긴다.
+	// 매칭 결과 캐시를 끈다. 테스트가 DB 에 직접 넣은 정책은 정규화를 거치지 않아 캐시가 비워지지 않는다.
+	// 캐시 테스트(MatchResultCacheIntegrationTest)는 @SpringBootTest(properties) 로 다시 켠다. 그쪽이 우선한다.
 	systemProperty 'match.cache.enabled', 'false'
-	// 사용 지표의 1분 예약 저장을 끈다(12/19). 테스트가 flush() 를 직접 부르며, 도중에 다른 스레드가 먼저 DB 에 쓰면 테스트 트랜잭션에서 보이지 않는다.
+	// 사용 지표의 1분 예약 저장을 끈다. 테스트가 flush() 를 직접 부르며, 도중에 다른 스레드가 먼저 DB 에 쓰면 테스트 트랜잭션에서 보이지 않는다.
 	systemProperty 'usage.scheduled-flush', 'false'
-	// 카카오 로그인(D-031 12/24)을 켠 상태로 시험한다. 가짜 키라 진짜 카카오로는 요청이 가지 않는다(로그인 시작은 카카오 주소로 302 만 확인).
-	// 맥 .env 의 실제 키보다 이 값이 이긴다. 키가 없을 때(LoginDisabledTest)는 @SpringBootTest(properties) 로 다시 비운다.
+	// 카카오 로그인을 켠 상태로 시험한다. 가짜 키라 실제 카카오로는 요청이 가지 않는다(로그인 시작은 카카오 주소로 302 만 확인).
+	// 로컬 .env 의 실제 키보다 이 값이 우선한다. 키가 없을 때(LoginDisabledTest)는 @SpringBootTest(properties) 로 다시 비운다.
 	systemProperty 'kakao.login.client-id', 'test-kakao-client'
 	systemProperty 'kakao.login.client-secret', 'test-kakao-secret'
-	// 탈퇴 테스트가 진짜 카카오 '연결 끊기'를 부르지 않게 어드민 키를 비운다(12/25). 맥 .env 의 실제 키보다 이 값이 이긴다.
-	// 요청 모양은 KakaoUnlinkClientTest 가 가짜 서버로 본다.
+	// 탈퇴 테스트가 실제 카카오 '연결 끊기'를 부르지 않게 어드민 키를 비운다. 로컬 .env 의 실제 키보다 이 값이 우선한다.
+	// 요청 형식은 KakaoUnlinkClientTest 가 가짜 서버로 확인한다.
 	systemProperty 'kakao.login.admin-key', ''
-	// 테스트는 진짜 Resend 로 메일을 보내지 않는다(D-032 12/26). 맥 .env 의 실제 키보다 이 값이 이긴다.
-	// 신청 · 확인 흐름은 SubscriptionApiTest 가 가짜 발송기(FakeEmailSender)로, 요청 모양은 ResendEmailSenderTest 가 가짜 서버로 본다.
+	// 테스트는 실제 Resend 로 메일을 보내지 않는다. 로컬 .env 의 실제 키보다 이 값이 우선한다.
+	// 신청 · 확인 흐름은 SubscriptionApiTest 가 가짜 발송기(FakeEmailSender)로, 요청 형식은 ResendEmailSenderTest 가 가짜 서버로 확인한다.
 	systemProperty 'mail.resend.api-key', ''
-	// 주간 요약 · 미확인 정리 예약을 끈다(12/27). 테스트가 그 시각에 돌아도 실행되지 않게 — 테스트는 run() · purge() 를 직접 부른다
+	// 주간 요약 · 미확인 신청 정리 예약을 끈다. 테스트가 그 시각에 돌아도 실행되지 않게 한다. 테스트는 run() · purge() 를 직접 부른다
 	systemProperty 'subscribe.digest-cron', '-'
 	systemProperty 'subscribe.purge-cron', '-'
 	systemProperty 'subscribe.digest-pause-ms', '0'
-	// 메일 속 링크의 앞부분을 고정한다(12/27). 맥 .env 의 APP_BASE_URL=http://localhost:8080 이 테스트까지 들어오면
-	// 맥에서만 실패하고 CI(.env 없음)에서는 통과하는 테스트가 된다
+	// 메일 속 링크의 앞부분을 고정한다. 로컬 .env 의 APP_BASE_URL=http://localhost:8080 이 테스트까지 들어오면
+	// 로컬에서만 실패하고 CI(.env 없음)에서는 통과하는 테스트가 된다
 	systemProperty 'subscribe.base-url', 'https://chajaga.com'
 }

@@ -17,7 +17,9 @@ import kr.hojun.policymatch.collect.Source;
 import org.junit.jupiter.api.Test;
 
 /**
- * 매칭 결과 캐시의 규칙 (D-027 12/17). DB 와 스프링 없이, 몇 번 DB 를 읽었는지(loader 호출 수)로 본다.
+ * 매칭 결과 캐시의 규칙. DB 와 스프링 없이, DB 를 몇 번 읽었는지(loader 호출 수)로 확인한다.
+ *
+ * 배경: docs/decisions.md D-027
  */
 class MatchResultCacheTest {
 
@@ -25,7 +27,7 @@ class MatchResultCacheTest {
     private static final long[] THRESHOLDS = {3000, 5000};
 
     private final AtomicInteger thresholdLoads = new AtomicInteger();
-    private final MutableClock clock = new MutableClock(Instant.parse("2026-12-17T03:00:00Z")); // 한국 12/17 12:00
+    private final MutableClock clock = new MutableClock(Instant.parse("2026-12-17T03:00:00Z")); // 한국 시간 낮 12시
     private final MatchResultCache cache = new MatchResultCache(() -> {
         thresholdLoads.incrementAndGet();
         return THRESHOLDS;
@@ -118,7 +120,7 @@ class MatchResultCacheTest {
         // 마감일을 오늘과 비교하므로, 자정이 지나면 어제 마감인 정책이 빠져야 한다
         search(25, "11", null, null);
 
-        clock.set(Instant.parse("2026-12-17T15:00:00Z")); // 한국 12/18 00:00
+        clock.set(Instant.parse("2026-12-17T15:00:00Z")); // 한국 시간 다음 날 0시
         search(25, "11", null, null);
 
         assertEquals(2, dbReads.get());
@@ -196,7 +198,7 @@ class MatchResultCacheTest {
                 IncomeStatus.UNKNOWN, null, false, List.of("housing.rent"), "youth", null, null, false, false);
     }
 
-    /** 시각을 바꿀 수 있는 시계. 운영과 같이 한국 시간대 */
+    /** 시각을 바꿀 수 있는 시계. 운영과 같은 한국 시간대. */
     private static final class MutableClock extends Clock {
         private Instant now;
 

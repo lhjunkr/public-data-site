@@ -10,7 +10,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 
-/** 카카오 로그인 설정 (D-031) */
+/** 카카오 로그인 설정 검증. (D-031) */
 class KakaoLoginTest {
 
     @Test

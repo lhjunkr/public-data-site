@@ -25,28 +25,30 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 지방공공기관 채용공고 원본(policy_raw, source = cleaneye)을 검색용 표로 옮긴다 (12/14, D-029).
+ * 지방공공기관 채용공고 원본(policy_raw, source = cleaneye)을 검색용 테이블로 옮긴다.
  *
- * 칸 옮기기 (docs/erd.md "소스별로 칸에 넣는 값")
+ * [필드 매핑] docs/erd.md "소스별로 칸에 넣는 값"
  *  - 한 행 = 공고의 직급 · 직무 하나(NO). 제목 ENT_TITLE · 기관 ENT_NAME · 접수 PUB_DATE ~ PUB_END_DATE (YYYY-MM-DD)
- *  - 고용형태 JOB_TYPE(값 1개) → 공공기관 채용 탭의 칩. 이름 → 칩은 묶음표(application.yml)에 잡알리오 이름과 함께 둔다
+ *  - 고용형태 JOB_TYPE(값 1개) → 공공기관 채용 탭의 칩. 이름 → 칩 매핑은 묶음표(application.yml)에 잡알리오 이름과 함께 둔다
  *    (일반정규직 → 정규직 칩, 기간제 · 일반계약직 · 전문계약직 → 비정규직 칩, 인턴 → 청년인턴 칩, 무기계약직 → 무기계약직 칩)
  *  - 채용 구분 EMPLOY_GB → '신입'이 있으면 신입 가능 칩. 시도 SIDO_CD(시도 정식 이름) → 시도 코드(policy_sido)
- *  - 나이 · 소득: 칸이 없어 비운다(D-029 ③). 정년(RETIREMENT)은 나이 조건이 아니라 쓰지 않는다. 취업 상태: 제한없음 한 줄
+ *  - 나이 · 소득: 원본에 칸이 없어 비운다. 정년(RETIREMENT)은 나이 조건이 아니므로 쓰지 않는다. 취업 상태: 제한없음 한 행
  *  - 확인 필요(extra_qualification): 지역 제한(LOCAL_YN = Y, 거주지 · 지역인재 조건)과 자격증 칸(ENT_LICENSE1 ~ 4)
- *  - 접수 방법(ACCUSATION) · 문의처(REFERENCE) · 기타(JOB_SEEK_ETC)는 싣지 않는다. 12/5 측정에서 담당 메일 36행 ·
- *    전화 316행이 이 칸들에 있었다. 접수 · 문의는 클린아이 원문(URL)에서 본다(잡알리오 · K-Startup · 마이홈과 같은 기준)
- *  - 'null' · '-' 글자는 빈 값으로 본다(12/5: WORK_PLACE · OFFICE_HOURS 442행 모두 'null' 글자)
- *  - 비상임(임원 공모, 12/5: 17행)은 싣지 않는다. 비상임이사 · 감사 공모라 청년 구직자가 찾는 일자리가 아니다. skipped 로 센다
+ *  - 접수 방법(ACCUSATION) · 문의처(REFERENCE) · 기타(JOB_SEEK_ETC)는 싣지 않는다. 실측에서 담당 메일 36행 · 전화 316행이
+ *    이 칸들에 있었다. 접수 · 문의는 클린아이 원문(URL)에서 본다(잡알리오 · K-Startup · 마이홈과 같은 기준).
+ *  - 'null' · '-' 글자는 빈 값으로 본다(실측: WORK_PLACE · OFFICE_HOURS 442행 모두 'null' 글자).
+ *  - 비상임(임원 공모, 실측 17행)은 싣지 않는다. 비상임이사 · 감사 공모라 청년 구직자가 찾는 일자리가 아니다. skipped 로 센다.
  *
- * 같은 공고의 여러 행: 같은 (기관, 제목)이 직급 · 직무별로 여러 행이다(12/5: 5개 공고 27행, 최대 9행).
- * 행마다 번호가 다르므로 합치지 않고, 카드가 구분되도록 제목 뒤에 그 공고 안에서 달라지는 값(직급 · 직무 분야 · 고용형태 ·
- * 채용 구분 중 앞의 두 개)을 붙인다. 그래도 같으면 번호 순으로 (1) · (2)를 붙인다(마이홈 단지명과 같은 방식).
+ * [같은 공고의 여러 행] 같은 (기관, 제목)이 직급 · 직무별로 여러 행으로 온다(실측: 5개 공고 27행, 최대 9행).
+ * 행마다 번호가 다르므로 합치지 않고, 카드가 구분되도록 제목 뒤에 그 공고 안에서 달라지는 값
+ * (직급 · 직무 분야 · 고용형태 · 채용 구분 중 앞의 두 개)을 붙인다. 그래도 같으면 번호 순으로 (1) · (2)를 붙인다(마이홈 단지명과 같은 방식).
  *
- * 잡알리오와 같은 공고: 합치지 않는다(D-029 ⑤ — 같은 식별자가 없다). 12/5 측정에서 기관 이름 겹침 0 · 제목 겹침 0 이었다.
- * 대신 매 정규화마다 마감 전 잡알리오 공고와 기관 이름 · (기관, 제목)이 같은 행을 세어 로그에 남긴다. 0 이 아니면 경고한다.
+ * [잡알리오와 같은 공고] 합치지 않는다(공통 식별자가 없다). 실측에서 기관 이름 · 제목 겹침이 모두 0 이었다.
+ * 대신 정규화할 때마다 마감 전 잡알리오 공고와 기관 이름 · (기관, 제목)이 같은 행을 세어 로그에 남기고, 0 이 아니면 경고한다.
  *
- * 선정 · 비활성 · 실패 격리 · 대량 변경 감지는 잡알리오와 같은 규칙을 이 출처 안에서만 쓴다(D-014 · D-017 · D-019).
+ * 선정 · 비활성 · 실패 격리 · 대량 변경 감지는 잡알리오와 같은 규칙을 이 출처 안에서만 적용한다.
+ *
+ * 배경: docs/decisions.md D-014 · D-017 · D-019 · D-029
  */
 @Service
 public class CleaneyeNormalizer implements SourceNormalizer {
@@ -54,20 +56,20 @@ public class CleaneyeNormalizer implements SourceNormalizer {
     private static final Logger log = LoggerFactory.getLogger(CleaneyeNormalizer.class);
     private static final Source SOURCE = Source.CLEANEYE;
 
-    /** 12/5 측정에서 나온 고용형태 중 싣는 6종. 묶음표에서 하나라도 칩을 잃으면 앱이 뜨지 않게 한다. */
+    /** 실측에서 나온 고용형태 중 싣는 6종. 묶음표에서 하나라도 칩을 잃으면 앱이 뜨지 않게 한다. */
     static final List<String> KNOWN_HIRE_TYPES = List.of("일반정규직", "무기계약직", "기간제", "일반계약직", "전문계약직", "인턴");
 
-    /** 싣지 않는 고용형태. 비상임이사 · 감사 공모(12/5: 17행). */
+    /** 싣지 않는 고용형태. 비상임이사 · 감사 공모다(실측 17행). */
     static final Set<String> EXCLUDED_HIRE_TYPES = Set.of("비상임");
 
-    /** 이 날 이후의 마감일은 "상시"로 본다. 12/5: 2050-09-26 · 2054-07-10 · 2400-03-19 · 9999-09-09 (잡알리오와 같은 기준) */
+    /** 이 날 이후의 마감일은 "상시"로 본다. 실측 값: 2050-09-26 · 2054-07-10 · 2400-03-19 · 9999-09-09 (잡알리오와 같은 기준). */
     static final LocalDate OPEN_ENDED_FROM = LocalDate.of(2050, 1, 1);
     private static final DateTimeFormatter YYYYMMDD = DateTimeFormatter.BASIC_ISO_DATE;
 
     /** 제목 칸 길이(VARCHAR 255). 직급 등을 붙여 넘으면 자른다. */
     static final int TITLE_MAX = 255;
 
-    /** D-019: 정책 단위 실패를 이만큼(또는 후보의 1%)까지는 건너뛰고, 넘으면 전체를 되돌린다. */
+    /** 실패 허용 한도: 정책 단위 실패를 이만큼(또는 후보의 1%)까지는 건너뛰고, 넘으면 전체를 되돌린다. */
     static final int MIN_FAILURE_LIMIT = 10;
 
     private final PolicyStore store;
@@ -95,7 +97,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
         return run(false);
     }
 
-    /** 같은 객체 안의 호출은 스프링 프록시를 거치지 않으므로, 바깥에서 부르는 두 메서드에 모두 트랜잭션을 붙인다. */
+    /** 같은 객체 안의 호출은 스프링 프록시를 거치지 않으므로, 외부에서 부르는 두 메서드 모두에 트랜잭션을 붙인다. */
     @Override
     @Transactional
     public NormalizeResult normalizeAllowingMassDeactivation() {
@@ -109,7 +111,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
         List<String> rawRows = store.rawSinceLastSuccess(SOURCE);
         log.info("지방공공기관 정규화 후보 {}행", rawRows.size());
 
-        // 1) 원본을 읽고, 번호 없는 행 · 비상임을 뺀다
+        // 1. 원본을 읽고, 번호 없는 행 · 비상임을 뺀다
         int skipped = 0, excluded = 0;
         List<Unit> units = new ArrayList<>();
         for (String rawJson : rawRows) {
@@ -127,10 +129,10 @@ public class CleaneyeNormalizer implements SourceNormalizer {
                     value(n, "ENT_RECRUIT"), value(n, "JOB_TYPE"), value(n, "EMPLOY_GB")));
         }
 
-        // 2) 같은 공고의 여러 행은 제목으로 구분되게 한다
+        // 2. 같은 공고의 여러 행은 제목으로 구분되게 한다
         Map<String, String> titles = displayTitles(units);
 
-        // 3) 잡알리오와 같은 공고가 있는지 센다(합치지 않음)
+        // 3. 잡알리오와 같은 공고가 있는지 센다(합치지는 않는다)
         Overlap overlap = overlapWithAlio(units);
 
         int policies = 0, sidoLinks = 0, jobLinks = 0, categoryLinks = 0, noRegion = 0, uncategorized = 0;
@@ -143,7 +145,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
             String region = value(u.node(), "SIDO_CD");
             Set<String> sidos = sidoNames.codesOf(region);
             if (sidos.isEmpty()) {
-                // 모르는 시도 이름이면 어느 시도 검색에도 나오지 않는다. 설정(sido.regions)에 넣어야 한다
+                // 모르는 시도 이름이면 어느 시도 검색에도 나오지 않는다. 설정(sido.regions)에 이름을 추가해야 한다
                 noRegion++;
                 unknownRegions.add(String.valueOf(region));
             }
@@ -155,7 +157,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
                 chips.add(RecruitChips.ENTRY_CHIP);
             }
             if (chips.isEmpty()) {
-                // 칩이 없으면 탭을 열어도 결과에 나오지 않는다(D-018). 싣기는 하고 수를 남긴다
+                // 칩이 없으면 탭을 열어도 결과에 나오지 않는다. 저장은 하고 건수를 로그에 남긴다
                 uncategorized++;
             }
 
@@ -167,7 +169,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
                         store.syncLinks("policy_job", "job_code", policyId, Set.of(JobStatus.UNLIMITED_CODE)),
                         store.syncLinks("policy_category", "category_code", policyId, chips) };
             } catch (DataAccessException e) {
-                // D-019: 한 행이 실패해도 나머지는 계속한다. 실패한 행은 선정 목록에 없으므로 비활성이 된다
+                // 한 행이 실패해도 나머지는 계속한다. 실패한 행은 선정 목록에 없으므로 비활성이 된다
                 failedNos.add(u.no());
                 log.warn("지방공공기관 행 {} 정규화 실패 — 건너뜀: {}", u.no(), e.getMostSpecificCause().getMessage());
                 continue;
@@ -189,7 +191,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
                     + "성공한 수집(collect_run 의 cleaneye SUCCESS)이 있는지, policy_raw 가 비어 있지 않은지 확인하십시오.");
         }
 
-        // D-019 "12/8 추가": 바꾸기 전에 몇 건이 꺼질지 세고, 상한을 넘으면 바꾸지 않고 멈춘다
+        // 반영하기 전에 몇 건이 비활성될지 세고, 상한을 넘으면 반영하지 않고 멈춘다(대량 비활성 방지)
         int toDeactivate = store.countToDeactivate(SOURCE, selectedNos);
         if (allowMassDeactivation) {
             if (toDeactivate > MassDeactivationGuard.limitFor(activeBefore)) {
@@ -261,7 +263,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
                 null);
     }
 
-    /** 확인 필요로 띄울 자격 조건: 지역 제한과 자격증. 둘 다 없으면 null(뱃지 없음). */
+    /** '확인 필요'로 띄울 자격 조건: 지역 제한과 자격증. 둘 다 없으면 null(뱃지 없음). */
     String qualification(JsonNode n) {
         StringBuilder out = new StringBuilder();
         String local = localLimit(n);
@@ -277,8 +279,8 @@ public class CleaneyeNormalizer implements SourceNormalizer {
     }
 
     /**
-     * 상세 조회(지원 내용 보기)에 보일 글. 칸에 없는 채용 정보를 사람이 읽을 순서로 모은다(D-029 ②).
-     * 접수 방법 · 문의처 · 기타 글은 담당 메일 · 전화가 섞여 있어 넣지 않고 원문에서 보라고 안내한다.
+     * 상세 조회(지원 내용 보기)에 보일 글. 테이블 칼럼에 없는 채용 정보를 읽기 좋은 순서로 모은다.
+     * 접수 방법 · 문의처 · 기타 글은 담당 메일 · 전화가 섞여 있어 넣지 않고 원문에서 확인하라고 안내한다.
      */
     String supportContent(Unit u) {
         JsonNode n = u.node();
@@ -312,8 +314,8 @@ public class CleaneyeNormalizer implements SourceNormalizer {
     }
 
     /**
-     * 같은 (기관, 제목)이 여러 행이면 제목 뒤에 그 공고 안에서 달라지는 값을 붙인다. 행이 하나면 제목 그대로.
-     * 붙이는 값: 직급 · 직무 분야 · 고용형태 · 채용 구분 중 그 공고 안에서 달라지는 앞의 두 개. 그래도 같으면 번호 순 (n).
+     * 화면에 보일 제목. 같은 (기관, 제목)이 여러 행이면 제목 뒤에 그 공고 안에서 달라지는 값을 붙인다. 행이 하나면 제목 그대로.
+     * 붙이는 값: 직급 · 직무 분야 · 고용형태 · 채용 구분 중 그 공고 안에서 달라지는 앞의 두 개. 그래도 같으면 번호 순으로 (n).
      */
     static Map<String, String> displayTitles(List<Unit> units) {
         Map<String, List<Unit>> groups = new LinkedHashMap<>();
@@ -391,7 +393,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
 
     record Overlap(int sameOrg, int sameOrgTitle, List<String> examples) {}
 
-    /** 한 행. 제목 구분에 쓰는 값은 part(0 ~ 3): 직급 · 직무 분야 · 고용형태 · 채용 구분 */
+    /** 원본 한 행. 제목 구분에 쓰는 값은 part(0 ~ 3): 직급 · 직무 분야 · 고용형태 · 채용 구분. */
     record Unit(String no, JsonNode node, String org, String title, String position, String field, String jobType,
                 String employGb) {
         String part(int i) {
@@ -404,7 +406,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
         }
     }
 
-    /** "(재)양천문화재단" · "재단법인 양천문화재단" → "양천문화재단" */
+    /** 기관 이름 비교용 키. 예: "(재)양천문화재단" · "재단법인 양천문화재단" → "양천문화재단" */
     static String orgKey(String org) {
         return org == null ? "" : org.replaceAll("\\(재\\)|\\(주\\)|\\(사\\)|㈜|재단법인|사단법인|주식회사", "")
                 .replaceAll("[\\s()\\[\\]·.,]", "");
@@ -414,7 +416,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
         return title == null ? "" : title.replaceAll("[\\s()\\[\\]·.,_\\-]", "");
     }
 
-    /** 숫자 번호는 숫자 순, 아니면 글자 순 */
+    /** 번호 비교: 숫자면 숫자 순, 아니면 문자열 순. */
     private static int compareNo(String a, String b) {
         if (a.matches("\\d+") && b.matches("\\d+")) {
             return Long.compare(Long.parseLong(a), Long.parseLong(b));
@@ -498,8 +500,8 @@ public class CleaneyeNormalizer implements SourceNormalizer {
     }
 
     /**
-     * 칸의 글을 꺼내 다듬는다. 엔티티 · 줄바꿈을 정리하고, 비었거나 '-' · 'null' 글자면 null.
-     * 원본은 모든 값이 글자다(XML → JSON, CleaneyeCollector).
+     * 필드 값을 꺼내 다듬는다. 엔티티 · 줄바꿈을 정리하고, 비었거나 '-' · 'null' 글자면 null.
+     * 원본은 모든 값이 문자열이다(XML 을 JSON 으로 옮긴 것, CleaneyeCollector).
      */
     private String value(JsonNode node, String field) {
         JsonNode v = node.path(field);

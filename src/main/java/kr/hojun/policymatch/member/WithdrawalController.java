@@ -15,9 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * DELETE /api/v1/me — 회원 탈퇴 (D-031). 로그인 + X-CSRF-TOKEN 이 있어야 한다(SecurityConfig).
- * 회원 데이터 삭제 · 카카오 연결 끊기(WithdrawalService) → 이 세션 삭제 · 쿠키 삭제 → 204.
+ * 회원 탈퇴 API(DELETE /api/v1/me). 로그인 + X-CSRF-TOKEN 이 있어야 한다(SecurityConfig).
+ * 처리 순서: 회원 데이터 삭제 · 카카오 연결 끊기(WithdrawalService) → 세션 · 쿠키 삭제 → 204.
  * 화면은 204 를 받으면 이 브라우저의 즐겨찾기 사본도 지운다.
+ *
+ * 배경: docs/decisions.md D-031
  */
 @RestController
 public class WithdrawalController {

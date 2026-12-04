@@ -4,7 +4,7 @@
 #   → 어느 단계든 실패하면 디스코드 알림
 # 시험: APP_HOST=ubuntu@10.0.0.1 ./backup.sh  → 복사 단계를 일부러 실패시켜 알림을 확인한다.
 #
-# 필요한 것 (12/4)
+# 필요한 것
 #   1) ~/policy/mysql-client.cnf : 컨테이너 안 /root/.my.cnf 로 들어가는 접속 정보(권한 600). 만드는 명령:
 #        (umask 077; printf '[client]\nuser=root\npassword=%s\n' "$(grep '^MYSQL_ROOT_PASSWORD=' .env | cut -d= -f2-)" > mysql-client.cnf)
 #   2) rclone 의 offsite 리모트 : b2(Backblaze B2, 이 버킷 하나만 쓰는 읽기·쓰기 키) 위에

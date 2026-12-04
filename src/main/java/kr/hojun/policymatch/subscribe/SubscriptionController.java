@@ -17,14 +17,16 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 알림 구독 API (D-032). 오류 모양은 매칭 · 의견 API 와 같은 {status, error, message}.
+ * 알림 구독 API. 오류 응답 형식은 매칭 · 의견 API 와 같은 {status, error, message} 이다.
  *
- *   GET  /api/v1/subscriptions/available  → 200 {available}       화면이 '알림 받기' 버튼을 보일지 정한다
- *   POST /api/v1/subscriptions            → 202 {message}         신청 · 확인 메일 (아직 구독 아님)
- *   POST /api/v1/subscriptions/confirm    → 200 · 404 · 410       확인 페이지의 버튼
- *   POST /api/v1/subscriptions/unsubscribe?t=토큰 → 200            수신거부 (12/27, 메일 앱 '구독 취소' · 수신거부 페이지)
+ *   GET  /api/v1/subscriptions/available          → 200 {available}   화면이 '알림 받기' 버튼을 보일지 정한다
+ *   POST /api/v1/subscriptions                    → 202 {message}     신청 · 확인 메일 발송(아직 구독 아님)
+ *   POST /api/v1/subscriptions/confirm            → 200 · 404 · 410   확인 페이지의 버튼
+ *   POST /api/v1/subscriptions/unsubscribe?t=토큰 → 200               수신거부(메일 앱 '구독 취소' · 수신거부 페이지)
  *
- * 쿠키로 사람을 알아보지 않으므로(신청은 공개, 확인은 메일 속 토큰이 열쇠) CSRF 검사에서 뺀다(SecurityConfig).
+ * 쿠키로 사용자를 알아보지 않으므로(신청은 공개, 확인은 메일 속 토큰이 열쇠) CSRF 검사에서 뺀다(SecurityConfig).
+ *
+ * 배경: docs/decisions.md D-032
  */
 @RestController
 @RequestMapping("/api/v1/subscriptions")
@@ -65,9 +67,9 @@ public class SubscriptionController {
     }
 
     /**
-     * 수신거부 (12/27, RFC 8058 1클릭). 메일 앱의 '구독 취소' 버튼은 메일 머리글 List-Unsubscribe 의 주소로
-     * POST · 본문 "List-Unsubscribe=One-Click"(application/x-www-form-urlencoded)를 보낸다. 수신거부 페이지도 같은 주소를 부른다.
-     * 토큰은 주소의 ?t= 로 받고 본문은 보지 않는다. 이미 해지된 토큰도 200 — 같은 요청을 여러 번 보내도 결과가 같다.
+     * 수신거부(RFC 8058 1클릭). 메일 앱의 '구독 취소' 버튼은 메일 헤더 List-Unsubscribe 의 주소로
+     * 본문 "List-Unsubscribe=One-Click"(application/x-www-form-urlencoded)을 담아 POST 한다. 수신거부 페이지도 같은 주소를 부른다.
+     * 토큰은 쿼리 ?t= 로 받고 본문은 보지 않는다. 이미 해지된 토큰도 200 이다(같은 요청을 여러 번 보내도 결과가 같다).
      */
     @PostMapping("/unsubscribe")
     public Map<String, String> unsubscribe(@RequestParam(name = "t", required = false) String token) {

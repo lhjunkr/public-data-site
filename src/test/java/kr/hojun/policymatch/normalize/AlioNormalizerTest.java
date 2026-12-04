@@ -26,11 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 잡알리오 정규화 (12/13). 실제 MySQL 에 시험 원본을 넣고 정규화 → 매칭까지 확인한 뒤 롤백한다.
+ * 잡알리오 정규화. 실제 MySQL 에 시험 원본을 넣고 정규화 → 매칭까지 확인한 뒤 롤백한다.
  *
  * 시험 원본은 2099년 수집으로 넣는다. 정규화는 "마지막 성공 수집 이후"만 고르므로, 로컬 DB 의 실제 잡알리오 원본은 섞이지 않는다.
  * 로컬 DB 의 실제 잡알리오 공고는 setUp 에서 먼저 비활성으로 둔다(롤백됨). 그대로 두면 정규화가 그것을 전부 끄려다
  * 대량 비활성 상한에 걸린다(K-Startup · 마이홈 시험과 같은 이유).
+ *
+ * 배경: docs/decisions.md D-019 · D-029
  */
 @SpringBootTest
 @Transactional
@@ -142,7 +144,7 @@ class AlioNormalizerTest {
 
     @Test
     void 통합_전_시도_이름도_같은_시도_코드로_바꾼다() {
-        // 12/5: 전남광주 46 · 광주 2 · 전남 1 이 함께 왔다. 모두 우리 코드 12 하나다
+        // 실측: 전남광주 46 · 광주 2 · 전남 1 이 함께 왔다. 모두 우리 코드 12 하나다
         insertRaw(posting("T-AN-6", "정규직", "신입", "광주,전남광주,전남,서울"), AT);
 
         NormalizeResult result = normalizer.normalize();
@@ -153,7 +155,7 @@ class AlioNormalizerTest {
 
     @Test
     void 경력만_뽑는_비정규직_공고도_비정규직_칩으로_검색에_나온다() {
-        // 12/15: 칩 5개 한 줄(D-018 의 예외). 칩을 3개로 줄였다면 이 공고는 열린 칩이 없어 결과에서 빠진다
+        // 공공기관 채용 탭은 칩 5개 한 줄이다(탭당 칩 3개 규칙의 예외). 칩을 3개로 줄였다면 이 공고는 열린 칩이 없어 결과에서 빠진다
         insertRaw(posting("T-AN-7", "비정규직", "경력", "서울"), AT);
         normalizer.normalize();
 
@@ -164,7 +166,7 @@ class AlioNormalizerTest {
 
     @Test
     void 이십오세_서울_검색에_나오고_나이_소득_취업_조건으로_빠지지_않는다() {
-        // 12/15 에 공공기관 채용 탭을 열었다. 매칭 SQL 은 한 줄도 고치지 않았다(D-029 ③)
+        // 공공기관 채용 탭을 열 때 매칭 SQL 은 한 줄도 고치지 않았다
         insertRaw(posting("T-AN-8", "정규직", "신입+경력", "서울,경기"), AT);
         insertRaw(posting("T-AN-9", "비정규직", "신입", "부산"), AT);
         normalizer.normalize();
@@ -203,7 +205,7 @@ class AlioNormalizerTest {
 
     @Test
     void 마감일이_지난_공고가_한꺼번에_빠져도_상한에_걸리지_않는다() {
-        // 11/28 실측: 12/4 하루에 108건 마감 → 다음 날 진행 중 응답에서 빠짐 > 상한 57건. 마감 전에 사라진 것만 센다(12/16)
+        // 실측: 하루에 108건이 마감되어 다음 날 진행 중 응답에서 빠졌다 > 상한 57건. 그래서 마감 전에 사라진 것만 센다
         NormalizeResult result = disappearAtOnce(dbToday().minusDays(1));
 
         assertEquals(51, result.deactivated(), "비활성은 그대로 한다");
@@ -222,7 +224,7 @@ class AlioNormalizerTest {
 
     @Test
     void 같은_기관_같은_제목이어도_공고_번호가_다르면_둘_다_싣는다() {
-        // 12/5: 같은 기관 · 같은 제목 15묶음 51건(재공고 · 상시 공고). 제목으로 합치지 않는다(D-029 ⑤)
+        // 실측: 같은 기관 · 같은 제목이 15묶음 51건이었다(재공고 · 상시 공고). 제목으로 합치지 않는다
         Map<String, Object> a = posting("T-AN-12", "비정규직", "신입", "경남");
         Map<String, Object> b = posting("T-AN-13", "비정규직", "신입", "경남");
         a.put("recrutPbancTtl", "계약직(야간당직약사) 채용공고");
@@ -238,7 +240,7 @@ class AlioNormalizerTest {
 
     @Test
     void 이천오십년_이후_마감은_상시로_본다() {
-        // 12/5: 2020-07-21 게시 '상시모집' 공고의 마감일이 20501231 이었다
+        // 실측: 2020-07-21 게시 '상시모집' 공고의 마감일이 20501231 이었다
         Map<String, Object> raw = posting("T-AN-14", "비정규직", "신입+경력", "서울");
         raw.put("pbancBgngYmd", "20200721");
         raw.put("pbancEndYmd", "20501231");
@@ -266,7 +268,7 @@ class AlioNormalizerTest {
 
     @Test
     void 묶음표에_없는_고용형태와_근무지는_연결_없이_싣고_수를_센다() {
-        // 새 이름이 생기면 칩 · 시도가 없어 검색에 안 나온다. 지우지 않고 싣고, 로그 · 결과 수로 알아챈다
+        // 새 이름이 생기면 칩 · 시도가 없어 검색에 나오지 않는다. 버리지 않고 저장하고, 로그 · 결과 수로 알아챈다
         insertRaw(posting("T-AN-16", "파견직", "경력", "해외"), AT);
 
         NormalizeResult result = normalizer.normalize();
@@ -303,7 +305,7 @@ class AlioNormalizerTest {
 
     @Test
     void 기관_주소는_http만_쓰고_www로_시작하면_https를_붙인다() {
-        // 12/5: 547건 중 28건이 http 로 시작하지 않았다(공백 · 탭 5 · www. 9 · 링크 아님 14)
+        // 실측: 547건 중 28건이 http 로 시작하지 않았다(공백 · 탭 5 · www. 9 · 링크 아님 14)
         assertEquals("https://kps.co.kr", AlioNormalizer.orgUrl("https://kps.co.kr"));
         assertEquals("https://www.redcross.or.kr/redrecruit/", AlioNormalizer.orgUrl("\thttps://www.redcross.or.kr/redrecruit/"));
         assertEquals("https://www.ex.co.kr", AlioNormalizer.orgUrl("www.ex.co.kr"));
@@ -315,7 +317,7 @@ class AlioNormalizerTest {
 
     // ---------- 도우미 ----------
 
-    /** DB 기준 오늘. 상한 쿼리가 DB 의 CURDATE() 로 비교한다 */
+    /** DB 기준 오늘. 상한 쿼리가 DB 의 CURDATE() 로 비교한다. */
     private LocalDate dbToday() {
         return jdbc.queryForObject("SELECT CURDATE()", java.sql.Date.class).toLocalDate();
     }
@@ -336,7 +338,7 @@ class AlioNormalizerTest {
         return normalizer.normalize();
     }
 
-    /** 실제 응답에서 쓰는 칸만 채운 공고 한 건. 마감은 30일 뒤 */
+    /** 실제 응답에서 쓰는 필드만 채운 공고 한 건. 마감은 30일 뒤. */
     private Map<String, Object> posting(String no, String hireTypes, String recruitType, String regions) {
         Map<String, Object> raw = new LinkedHashMap<>();
         raw.put("recrutPblntSn", no);

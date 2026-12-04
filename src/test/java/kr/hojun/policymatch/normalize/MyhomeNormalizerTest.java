@@ -27,11 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 마이홈 정규화 (12/11). 실제 MySQL 에 시험 원본을 넣고 정규화 → 매칭까지 확인한 뒤 롤백한다.
+ * 마이홈 정규화. 실제 MySQL 에 시험 원본을 넣고 정규화 → 매칭까지 확인한 뒤 롤백한다.
  *
  * 시험 원본은 2099년 수집으로 넣어, 로컬 DB 의 실제 마이홈 원본이 섞이지 않게 한다(K-Startup 시험과 같은 방식).
  * 로컬 DB 의 실제 마이홈 정책은 setUp 에서 먼저 비활성으로 둔다(롤백됨). 그대로 두면 정규화가 그것을 전부 끄려다
  * 대량 비활성 상한에 걸린다.
+ *
+ * 배경: docs/decisions.md D-029
  */
 @SpringBootTest
 @Transactional
@@ -111,7 +113,7 @@ class MyhomeNormalizerTest {
 
     @Test
     void 분양은_공급_유형이_공공분양이다() {
-        // 12/5: 분양 응답에는 공급 유형 칸(suplyTyNm)이 없다
+        // 분양 응답에는 공급 유형 필드(suplyTyNm)가 없다
         Map<String, Object> sale = row("T-MN-2", "세종특별자치시", "");
         sale.remove("suplyTyNm");
         insertRaw("sale-T-MN-2-1", List.of(sale), AT);
@@ -126,7 +128,7 @@ class MyhomeNormalizerTest {
 
     @Test
     void 시도_정식_이름을_우리_시도_코드로_바꾼다() {
-        // 12/5: 마이홈은 정식 이름으로 온다. 통합 시도(전남광주)와 특별자치도도 매핑 표(sido.regions)에 있다
+        // 마이홈은 정식 이름으로 온다. 통합 시도(전남광주)와 특별자치도도 매핑 설정(sido.regions)에 있다
         insertRaw("rent-T-MN-3-1", List.of(row("T-MN-3", "전남광주통합특별시", "")), AT);
         insertRaw("rent-T-MN-4-1", List.of(row("T-MN-4", "강원특별자치도", "춘천시")), AT);
         insertRaw("rent-T-MN-5-1", List.of(row("T-MN-5", "전북특별자치도", "")), AT);
@@ -140,7 +142,7 @@ class MyhomeNormalizerTest {
 
     @Test
     void 이십오세_서울_검색에_나오고_나이_소득_취업_조건으로_빠지지_않는다() {
-        // 12/11 완료 기준 "지역 매칭 동작". 매칭 SQL 은 한 줄도 고치지 않았다(D-029 ③)
+        // 지역 매칭이 동작한다. 새 출처를 붙일 때 매칭 SQL 은 한 줄도 고치지 않았다
         insertRaw("rent-T-MN-6-1", List.of(row("T-MN-6", "서울특별시", "강남구")), AT);
         insertRaw("rent-T-MN-7-1", List.of(row("T-MN-7", "부산광역시", "")), AT);
         normalizer.normalize();
@@ -161,7 +163,7 @@ class MyhomeNormalizerTest {
 
     @Test
     void 정정공고가_가리키는_이전_공고는_싣지_않는다() {
-        // D-029 ⑤: 같은 식별자(beforePblancId)가 있을 때만 하나로 본다. 12/5: 정정 81행 중 77행은 이전 공고도 응답에 있었다
+        // 같은 식별자(beforePblancId)가 있을 때만 하나로 본다. 실측: 정정 81행 중 77행은 이전 공고도 응답에 있었다
         insertRaw("rent-T-MN-OLD-1", List.of(row("T-MN-OLD", "서울특별시", "")), AT);
         Map<String, Object> corrected = row("T-MN-NEW", "서울특별시", "");
         corrected.put("sttusNm", "정정공고");
@@ -270,7 +272,7 @@ class MyhomeNormalizerTest {
 
     @Test
     void 임대_금액을_원_단위로_싣고_공고문_확인_안내를_붙인다() {
-        // 11/27 원본: 보증금이 있는 233행 중 226행이 보증금 = 계약금 + 잔금, 월 임대료 3만 ~ 56.9만 → 원 단위로 판단(12/12)
+        // 실측: 보증금이 있는 233행 중 226행이 보증금 = 계약금 + 잔금, 월 임대료 3만 ~ 56.9만 → 원 단위로 판단했다
         Map<String, Object> r = row("T-MN-17", "전북특별자치도", "완주군");
         r.put("rentGtn", 13192000);
         r.put("enty", 500000);
@@ -289,7 +291,7 @@ class MyhomeNormalizerTest {
 
     @Test
     void 계약금과_잔금의_합이_보증금과_다르면_내역을_붙이지_않는다() {
-        // 11/27 원본: 보증금이 있는 233행 중 7행은 계약금 + 잔금이 보증금과 달랐다
+        // 실측: 보증금이 있는 233행 중 7행은 계약금 + 잔금이 보증금과 달랐다
         Map<String, Object> r = row("T-MN-22", "경기도", "이천시");
         r.put("rentGtn", 27508000);
         r.put("enty", 1375000);
@@ -354,7 +356,7 @@ class MyhomeNormalizerTest {
 
     @Test
     void 같은_공고의_주택이_여럿이면_제목에_단지명을_붙인다() {
-        // 11/27: 320건 중 239건이 다른 주택과 제목이 같았다. 카드 목록에서 구분되지 않는다
+        // 실측: 320건 중 239건이 다른 주택과 제목이 같았다. 카드 목록에서 구분되지 않는다
         Map<String, Object> a = row("T-MN-23", "서울특별시", "중랑구");
         a.put("pblancNm", "2026년 서울특별시 영구임대주택 예비입주자 모집");
         a.put("hsmpNm", "양원S1");
@@ -430,7 +432,7 @@ class MyhomeNormalizerTest {
 
     // ---------- 도우미 ----------
 
-    /** 실제 응답에서 쓰는 칸만 채운 지역 행 하나. 모집은 어제 시작, 30일 뒤 마감 */
+    /** 실제 응답에서 쓰는 필드만 채운 지역 행 하나. 모집은 어제 시작, 30일 뒤 마감. */
     private static Map<String, Object> row(String pblancId, String brtc, String signgu) {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("pblancId", pblancId);

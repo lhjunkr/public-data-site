@@ -17,18 +17,20 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * 회원의 즐겨찾기 (V13 member_favorite, D-031 "12/25 추가").
+ * 회원의 즐겨찾기(member_favorite 테이블).
  *
- *  - 표에는 정책 번호만 있다. 목록은 policy 와 이어 읽어 지금의 제목 · 분류 · 마감일을 준다.
- *  - 상한은 브라우저 저장본과 같은 200개(favorites.js MAX). 합칠 때 넘치는 것은 버린다.
- *  - 비활성 정책(원본에서 내려감)도 목록에 남긴다 — 브라우저 저장본과 같다(누르면 상세 페이지가 404 안내).
+ *  - 테이블에는 정책 번호만 있다. 목록은 policy 와 조인해 현재 제목 · 분류 · 마감일을 준다.
+ *  - 상한은 브라우저 저장본과 같은 200개(favorites.js 의 MAX). 합칠 때 넘치는 것은 버린다.
+ *  - 비활성 정책(원본에서 내려감)도 목록에 남긴다. 브라우저 저장본과 같은 동작이다(누르면 상세 페이지가 404 안내).
+ *
+ * 배경: docs/decisions.md D-031
  */
 @Repository
 public class FavoriteStore {
 
     public static final int MAX = 200;
 
-    /** 정책 코드표의 "신청 마감" (PolicyPageView.PERIOD_CLOSED_CODE 와 같은 값, D-033) */
+    /** 신청기간 구분 코드 '마감'(PolicyPageView.PERIOD_CLOSED_CODE 와 같은 값). */
     private static final String PERIOD_CLOSED_CODE = "0057003";
 
     private static final String LIST_SQL = """
@@ -40,7 +42,7 @@ public class FavoriteStore {
             ORDER BY f.created_at DESC, p.id DESC
             """;
 
-    /** 열린 탭의 칩만 (상세 페이지 · 매칭 결과와 같은 기준) */
+    /** 열린 탭의 칩만 읽는다(상세 페이지 · 매칭 결과와 같은 기준). */
     private static final String CHIPS_SQL = """
             SELECT pc.policy_id, pc.category_code
             FROM member_favorite f
@@ -60,7 +62,7 @@ public class FavoriteStore {
         this(jdbc, catalog, MAX);
     }
 
-    /** 테스트는 상한을 작게 잡는다 */
+    /** 테스트용: 상한을 작게 잡는다. */
     FavoriteStore(NamedParameterJdbcTemplate jdbc, CategoryCatalog catalog, int max) {
         this.jdbc = jdbc;
         this.catalog = catalog;
@@ -110,7 +112,7 @@ public class FavoriteStore {
         return n == null ? 0 : n;
     }
 
-    /** 하나 저장. 이미 있으면 ALREADY(그대로 둠), 없는 정책이면 NO_POLICY, 상한이면 FULL */
+    /** 하나 저장한다. 이미 있으면 ALREADY(그대로 둠), 없는 정책이면 NO_POLICY, 상한에 닿았으면 FULL. */
     public AddResult add(long memberId, long policyId) {
         MapSqlParameterSource params = new MapSqlParameterSource("memberId", memberId).addValue("policyId", policyId);
         if (!policyExists(policyId)) {
@@ -132,7 +134,7 @@ public class FavoriteStore {
         return AddResult.ADDED;
     }
 
-    /** 하나 해제. 없어도 오류가 아니다(두 기기에서 같이 눌러도 결과가 같게) */
+    /** 하나 해제한다. 없어도 오류가 아니다(두 기기에서 동시에 눌러도 결과가 같게). */
     public void remove(long memberId, long policyId) {
         jdbc.update("DELETE FROM member_favorite WHERE member_id = :memberId AND policy_id = :policyId",
                 new MapSqlParameterSource("memberId", memberId).addValue("policyId", policyId));
@@ -140,7 +142,7 @@ public class FavoriteStore {
 
     /**
      * 브라우저 목록을 서버 목록에 합친다(합집합). 로그인 직후 한 번만 부른다.
-     * 없는 정책 번호는 버리고, 상한을 넘는 것은 앞에서부터(브라우저에서 최근에 저장한 순) 채운 뒤 버린다.
+     * 없는 정책 번호는 버린다. 상한을 넘으면 앞에서부터(브라우저에서 최근에 저장한 순) 채우고 나머지는 버린다.
      *
      * @return 새로 더한 수
      */

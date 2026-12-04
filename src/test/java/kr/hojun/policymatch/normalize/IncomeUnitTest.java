@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import org.junit.jupiter.api.Test;
 
 /**
- * D-016 소득 금액 단위 통일 — 스프링 없이 도는 단위 테스트.
+ * 소득 금액 단위 통일. 스프링 없이 도는 단위 테스트.
  * 10만 이상은 원 단위로 보고 만원으로 바꾼다(올림). 그보다 작으면 이미 만원 단위다.
+ *
+ * 배경: docs/decisions.md D-016
  */
 class IncomeUnitTest {
 

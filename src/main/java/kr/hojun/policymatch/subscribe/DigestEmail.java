@@ -14,23 +14,26 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * 주간 요약 메일 (D-032 "12/27 추가").
+ * 주간 요약 메일.
  *
- *  - 두 묶음: 지난 요약 이후 새로 들어온 내 조건 정책 · 7일 안에 마감되는 정책. 묶음마다 최대 MAX_PER_SECTION 건, 나머지는 '외 n건'.
- *  - 정책 링크는 상세 페이지(/p/{id}, D-030). 최종 자격은 신청처에서 확인하라고 적는다(D-001 판정이 아니라 필터).
- *  - 수신거부 두 갈래:
- *    ① 본문 링크 /unsubscribe.html#t=토큰 — 누르면 페이지가 바로 해지한다(1클릭). 토큰은 # 뒤라 접속 기록에 남지 않는다.
- *    ② 메일 머리글 List-Unsubscribe + List-Unsubscribe-Post (RFC 8058) — Gmail · 네이버 같은 메일 앱의 '구독 취소' 버튼이
- *       이 주소로 POST 를 보내 사람이 사이트를 열지 않고도 해지된다. 머리글의 주소는 메일 앱이 그대로 부르므로 토큰이 주소(?t=)에 있다.
- *  - 소득 · 취업 상태 값은 쓰지 않는다(본문이 발송 업체 기록에 30일 남는다, 12/26). 전체 결과 링크도 나이 · 시도만 담는다.
- *  - 정책 제목은 바깥 API 의 글이라 HTML 에 넣을 때 이스케이프한다.
+ *  - 두 묶음: 지난 요약 이후 새로 들어온 내 조건의 정책 · 7일 안에 마감되는 정책.
+ *    묶음마다 최대 MAX_PER_SECTION 건이고, 나머지는 '외 n건'으로 적는다.
+ *  - 정책 링크는 상세 페이지(/p/{id})다. 이 서비스는 판정이 아니라 필터이므로, 최종 자격은 신청처에서 확인하라고 적는다.
+ *  - 수신거부는 두 가지 방법을 제공한다.
+ *    1. 본문 링크 /unsubscribe.html#t=토큰: 누르면 페이지가 바로 해지한다(1클릭). 토큰은 # 뒤라 접속 기록에 남지 않는다.
+ *    2. 메일 헤더 List-Unsubscribe + List-Unsubscribe-Post(RFC 8058): Gmail · 네이버 같은 메일 앱의 '구독 취소' 버튼이
+ *       이 주소로 POST 를 보내, 사이트를 열지 않고도 해지된다. 헤더의 주소는 메일 앱이 그대로 호출하므로 토큰이 쿼리(?t=)에 있다.
+ *  - 소득 · 취업 상태 값은 쓰지 않는다(본문이 발송 업체 기록에 30일 남는다). 전체 결과 링크에도 나이 · 시도만 담는다.
+ *  - 정책 제목은 외부 API 에서 온 글이므로 HTML 에 넣을 때 이스케이프한다.
+ *
+ * 배경: docs/decisions.md D-001 · D-030 · D-032
  */
 @Component
 public class DigestEmail {
 
-    /** 묶음마다 본문에 적는 최대 건수. 나머지는 사이트에서 본다 */
+    /** 묶음마다 본문에 적는 최대 건수. 나머지는 사이트에서 본다. */
     static final int MAX_PER_SECTION = 10;
-    /** '마감 임박' = 오늘부터 이 날수 안에 마감 */
+    /** '마감 임박' 기준: 오늘부터 이 날수 안에 마감. */
     static final int CLOSING_DAYS = 7;
 
     private final String baseUrl;
@@ -42,12 +45,12 @@ public class DigestEmail {
         this.confirmEmail = confirmEmail;
     }
 
-    /** 수신거부 API 주소 (메일 머리글 · RFC 8058) */
+    /** 수신거부 API 주소(메일 헤더용, RFC 8058). */
     String oneClickUrl(String token) {
         return baseUrl + "/api/v1/subscriptions/unsubscribe?t=" + token;
     }
 
-    /** 본문의 수신거부 링크 (누르면 바로 해지하는 페이지) */
+    /** 본문의 수신거부 링크(누르면 바로 해지하는 페이지). */
     String unsubscribePageUrl(String token) {
         return baseUrl + "/unsubscribe.html#t=" + token;
     }
@@ -96,7 +99,7 @@ public class DigestEmail {
         Map<String, String> headers = Map.of(
                 "List-Unsubscribe", "<" + oneClickUrl(sub.unsubscribeToken()) + ">",
                 "List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
-        // 같은 구독 · 같은 '새 정책' 시작 시각이면 같은 열쇠 → 처리 표시 전에 다시 돌아도 한 번만 간다. 처리 뒤에는 since 가 바뀐다
+        // 같은 구독 · 같은 '새 정책' 시작 시각이면 같은 키 → 처리 표시 전에 다시 실행돼도 한 번만 간다. 처리 후에는 since 가 바뀐다
         String idempotencyKey = "digest-" + sub.id() + "-" + sub.since().toLocalDate() + "T" + sub.since().toLocalTime().withNano(0);
 
         return new OutgoingEmail(sub.email(), subject.toString(), text.toString(), html.toString(), headers, idempotencyKey);
@@ -139,7 +142,7 @@ public class DigestEmail {
         return baseUrl + "/p/" + p.id();
     }
 
-    /** 화면 배지(D-033)와 같은 말: 마감 M/D (D-n) · 오늘 마감 · 상시 · 신청기간 확인 */
+    /** 마감 표시 문구. 화면 배지와 같은 표현: 마감 M/D (D-n) · 오늘 마감 · 상시 · 신청기간 확인 */
     static String deadline(MatchedPolicy p, LocalDate today) {
         LocalDate end = p.applyEndDate();
         if (end == null) {

@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 즐겨찾기 상한 (브라우저 저장본과 같은 200개). 여기서는 상한을 2로 줄여 본다 */
+/** 즐겨찾기 상한(브라우저 저장본과 같은 200개). 여기서는 상한을 2로 줄여 시험한다. */
 @SpringBootTest
 @Transactional
 class FavoriteStoreTest {

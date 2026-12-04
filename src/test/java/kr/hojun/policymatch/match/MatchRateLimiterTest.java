@@ -8,7 +8,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 /**
- * 검색 요청 제한 단위 테스트 (12/3). DB 도 스프링도 띄우지 않는다.
+ * 검색 요청 제한 단위 테스트. DB 도 스프링도 띄우지 않는다.
  * 시계는 상세 조회 테스트의 MovableClock 을 같이 쓴다.
  */
 class MatchRateLimiterTest {

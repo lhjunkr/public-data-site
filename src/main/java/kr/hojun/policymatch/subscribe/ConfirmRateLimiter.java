@@ -6,9 +6,11 @@ import kr.hojun.policymatch.ratelimit.SlidingWindowRateLimiter;
 import org.springframework.stereotype.Component;
 
 /**
- * 같은 IP 에서 1분에 10번까지만 구독 확인을 받는다 (D-032).
- * 토큰이 256비트라 맞혀 보기는 불가능하지만, 확인 요청은 DB 를 읽으므로 새 공개 입구에는 제한을 둔다(D-023 · D-027 과 같은 원칙).
+ * 같은 IP 에서 1분에 10번까지만 구독 확인을 받는다.
+ * 토큰이 256비트라 추측은 불가능하지만, 확인 요청은 DB 를 읽으므로 공개 API 에는 제한을 둔다는 원칙을 따른다.
  * 사람은 링크 하나에 버튼 한 번이라 닿지 않는 한도다.
+ *
+ * 배경: docs/decisions.md D-023 · D-027 · D-032
  */
 @Component
 public class ConfirmRateLimiter extends SlidingWindowRateLimiter {

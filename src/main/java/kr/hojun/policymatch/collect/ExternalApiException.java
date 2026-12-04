@@ -3,8 +3,8 @@ package kr.hojun.policymatch.collect;
 /**
  * 외부 API(출처) 호출 · 응답이 잘못됐을 때 던지는 예외. 어느 출처에서 났는지 함께 담는다.
  *
- * 우리 서버의 버그가 아니라 외부 의존의 실패이므로, 관리 API 는 502 와 "{출처}_API_FAILURE" 로 돌려준다.
- * 온통청년 쪽은 하위 클래스 {@link YouthApiException} 을 그대로 쓴다(응답 글자 YOUTH_API_FAILURE 유지).
+ * 우리 서버의 버그가 아니라 외부 서비스의 실패이므로, 관리 API 는 502 와 "{출처}_API_FAILURE" 로 응답한다.
+ * 온통청년은 하위 클래스 {@link YouthApiException} 을 쓴다(응답 코드 YOUTH_API_FAILURE 를 유지하기 위해).
  */
 public class ExternalApiException extends RuntimeException {
 

@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "alio.api")
 public class AlioProperties {
 
-    /** 공공기관 채용정보 목록 기능 (재정경제부_공공기관 채용정보 조회서비스, 12/5 측정에 쓴 주소). */
+    /** 공공기관 채용정보 목록 API 주소(재정경제부_공공기관 채용정보 조회서비스). */
     private String baseUrl = "https://apis.data.go.kr/1051000/recruitment/list";
     private int numOfRows = 100;
 

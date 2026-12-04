@@ -6,9 +6,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 확인하지 않은 구독 신청을 매일 새벽 지운다 (D-032 "12/27 추가").
- * 확인 링크는 24시간만 쓸 수 있다 — 그 뒤의 PENDING 은 쓸모가 없는 이메일 주소다.
- * 시각은 subscribe.purge-cron (기본 끔, 운영은 04:35 — 매일 갱신 뒤, DB 백업 04:40 전이라 백업에 남지 않게).
+ * 확인하지 않은 구독 신청을 매일 새벽 지운다.
+ * 확인 링크는 24시간만 유효하므로, 그 뒤의 PENDING 은 쓸모없는 이메일 주소일 뿐이다.
+ * 실행 시각은 subscribe.purge-cron(기본값은 꺼짐). 운영은 04:35 로, 매일 갱신 뒤이자 DB 백업(04:40) 전이라 백업에 남지 않는다.
+ *
+ * 배경: docs/decisions.md D-032
  */
 @Component
 public class SubscriptionRetentionJob {

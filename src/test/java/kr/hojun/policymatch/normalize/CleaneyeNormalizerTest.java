@@ -25,11 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 지방공공기관 정규화 (12/14). 실제 MySQL 에 시험 원본을 넣고 정규화 → 매칭까지 확인한 뒤 롤백한다.
+ * 지방공공기관 정규화. 실제 MySQL 에 시험 원본을 넣고 정규화 → 매칭까지 확인한 뒤 롤백한다.
  *
  * 시험 원본은 2099년 수집으로 넣는다. 정규화는 "마지막 성공 수집 이후"만 고르므로, 로컬 DB 의 실제 원본은 섞이지 않는다.
  * 로컬 DB 의 실제 지방공공기관 공고는 setUp 에서 먼저 비활성으로 둔다(롤백됨). 그대로 두면 정규화가 그것을 전부 끄려다
  * 대량 비활성 상한에 걸린다(잡알리오 시험과 같은 이유).
+ *
+ * 배경: docs/decisions.md D-029
  */
 @SpringBootTest
 @Transactional
@@ -113,7 +115,7 @@ class CleaneyeNormalizerTest {
 
     @Test
     void 지방공공기관_고용형태_이름을_잡알리오와_같은_칩으로_모은다() {
-        // 12/5: 일반정규직 ↔ 정규직, 기간제 · 일반계약직 · 전문계약직 ↔ 비정규직, 인턴 ↔ 청년인턴
+        // 실측 값: 일반정규직 ↔ 정규직, 기간제 · 일반계약직 · 전문계약직 ↔ 비정규직, 인턴 ↔ 청년인턴
         insertRaw(row("T-CN-2", "기관A", "공고A", "일반정규직", "경력", "서울특별시"), AT);
         insertRaw(row("T-CN-3", "기관B", "공고B", "전문계약직", "경력", "서울특별시"), AT);
         insertRaw(row("T-CN-4", "기관C", "공고C", "인턴", "신입", "서울특별시"), AT);
@@ -154,7 +156,7 @@ class CleaneyeNormalizerTest {
 
     @Test
     void 같은_공고의_여러_행은_달라지는_값을_제목에_붙인다() {
-        // 12/5: 같은 (기관, 제목)이 직급 · 직무별로 최대 9행. 행마다 번호가 달라 합치지 않고 카드가 구분되게 한다
+        // 실측: 같은 (기관, 제목)이 직급 · 직무별로 최대 9행이었다. 행마다 번호가 달라 합치지 않고 카드가 구분되게 한다
         Map<String, String> a = row("T-CN-10", "용산문화재단", "제4차 채용", "기간제", "신입", "서울특별시");
         Map<String, String> b = row("T-CN-11", "용산문화재단", "제4차 채용", "기간제", "신입", "서울특별시");
         Map<String, String> c = row("T-CN-12", "용산문화재단", "제4차 채용", "기간제", "신입", "서울특별시");
@@ -180,7 +182,7 @@ class CleaneyeNormalizerTest {
 
     @Test
     void 경력만_뽑는_기간제_공고도_비정규직_칩으로_검색에_나온다() {
-        // 12/15: 칩 5개 한 줄(D-018 의 예외). 칩을 3개로 줄였다면 이 공고는 열린 칩이 없어 결과에서 빠진다
+        // 공공기관 채용 탭은 칩 5개 한 줄이다(탭당 칩 3개 규칙의 예외). 칩을 3개로 줄였다면 이 공고는 열린 칩이 없어 결과에서 빠진다
         insertRaw(row("T-CN-15", "기관G", "공고G", "기간제", "경력", "서울특별시"), AT);
         normalizer.normalize();
 
@@ -224,7 +226,7 @@ class CleaneyeNormalizerTest {
 
     @Test
     void 이천오십년_이후_마감은_상시로_본다() {
-        // 12/5: 9999-09-09 · 2400-03-19 · 2054-07-10 · 2050-09-26
+        // 실측에서 나온 마감일: 9999-09-09 · 2400-03-19 · 2054-07-10 · 2050-09-26
         Map<String, String> raw = row("T-CN-20", "기관L", "공고L", "기간제", "신입", "서울특별시");
         raw.put("PUB_DATE", "2026-11-23");
         raw.put("PUB_END_DATE", "9999-09-09");
@@ -242,7 +244,7 @@ class CleaneyeNormalizerTest {
 
     @Test
     void 잡알리오와_기관_이름이_같아도_합치지_않고_센다() {
-        // D-029 ⑤: 같은 식별자가 없으면 합치지 않는다. 12/5 기관 이름 겹침 0 — 겹치면 로그로 알아챈다
+        // 같은 식별자가 없으면 합치지 않는다. 실측에서 기관 이름 겹침은 0건이었고, 겹치면 로그로 알아챈다
         jdbc.update("INSERT INTO policy (source, policy_no, title, supervising_org, apply_end_date) VALUES ('alio', ?, ?, ?, ?)",
                 "T-CN-A1", "2026년 직원 채용", "(재)시험문화재단", java.sql.Date.valueOf(LocalDate.now().plusDays(10)));
         insertRaw(row("T-CN-21", "재단법인 시험문화재단", "2026년 직원 채용", "기간제", "신입", "서울특별시"), AT);
@@ -281,7 +283,7 @@ class CleaneyeNormalizerTest {
 
     // ---------- 도우미 ----------
 
-    /** 실제 응답처럼 모든 값이 글자이고, 비어 있는 칸은 '-' · 'null' 글자다. 마감은 30일 뒤 */
+    /** 실제 응답처럼 모든 값이 문자열이고, 빈 필드는 '-' · 'null' 문자열이다. 마감은 30일 뒤. */
     private Map<String, String> row(String no, String org, String title, String jobType, String employGb, String sido) {
         Map<String, String> raw = new LinkedHashMap<>();
         raw.put("ENT_NAME", org);

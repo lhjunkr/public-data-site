@@ -32,11 +32,11 @@ public class PolicyMatchController {
     }
 
     /**
-     * 조건에 맞는 정책 목록. IP 마다 1분에 정해진 횟수까지만 받는다(MatchRateLimiter, 12/3).
-     * 한도를 넘으면 SQL 을 실행하기 전에 429 로 끊어 DB 를 아낀다.
+     * 조건에 맞는 정책 목록. IP 마다 1분에 정해진 횟수까지만 받는다({@link MatchRateLimiter}).
+     * 한도를 넘으면 SQL 을 실행하기 전에 429 로 끊어 DB 부하를 막는다.
      *
-     * 사용 지표(12/19): 답을 돌려준 검색만 센다(429 · 400 은 세지 않음). 캐시에서 답한 검색도 센다.
-     * 남기는 것은 시도 코드별 하루 합계뿐이다 — 나이 · 소득 · 취업 상태는 세지 않는다(D-024).
+     * 사용 지표: 결과를 돌려준 검색만 센다(429 · 400 은 제외, 캐시 응답은 포함).
+     * 남기는 것은 시도별 하루 합계뿐이고, 나이 · 소득 · 취업 상태는 기록하지 않는다(개인정보 최소화).
      */
     @PostMapping("/match")
     public MatchResponse match(@RequestBody MatchRequest request, HttpServletRequest http) {
@@ -51,9 +51,9 @@ public class PolicyMatchController {
     }
 
     /**
-     * 정책 하나의 지원 내용 (D-027). 화면의 "자세히" 버튼이 부른다.
-     * IP 는 HTTP 요청에만 있는 정보라 서비스가 아니라 여기서 거른다.
-     * 프록시(Caddy) 뒤에서도 getRemoteAddr() 가 사용자 IP 다(forward-headers-strategy=native, D-025).
+     * 정책 하나의 지원 내용. 화면의 "자세히" 버튼이 부른다.
+     * IP 는 HTTP 요청에만 있는 정보라 서비스가 아니라 컨트롤러에서 횟수를 제한한다.
+     * 프록시(Caddy) 뒤에서도 getRemoteAddr() 는 사용자 IP 다(forward-headers-strategy=native).
      */
     @GetMapping("/{id}")
     public PolicyDetail detail(@PathVariable long id, HttpServletRequest http) {

@@ -15,8 +15,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 수집 실행 기록 테스트 (D-017). 실제 API 대신 정해진 응답을 돌려주는 가짜 클라이언트를 쓴다.
- * @Transactional: policy_raw · collect_run 에 넣은 행은 테스트가 끝나면 롤백된다.
+ * 온통청년 수집과 수집 실행 기록을 확인한다. 실제 API 대신 정해진 응답을 돌려주는 가짜 클라이언트를 쓴다.
+ * {@code @Transactional} 이라 policy_raw · collect_run 에 넣은 행은 테스트가 끝나면 롤백된다.
+ *
+ * 배경: docs/decisions.md D-017
  */
 @SpringBootTest
 @Transactional
@@ -41,7 +43,7 @@ class PolicyCollectorTest {
 
     @Test
     void 수집_기록과_원본에_출처_youth를_적는다() {
-        // D-029: 출처별로 성공 여부를 찾고 비활성 처리를 하므로, 온통청년 수집은 youth 로 남아야 한다
+        // 출처별로 성공 여부를 찾고 비활성 처리를 하므로, 온통청년 수집은 youth 로 기록돼야 한다
         collector(5, 5, 0).collectAll();
 
         assertEquals("youth", lastRun().get("source"));
@@ -51,7 +53,7 @@ class PolicyCollectorTest {
 
     @Test
     void 중간에_실패하면_FAILED로_기록하고_예외를_던진다() {
-        // 10/30 사고: 9페이지에서 실패. 여기서는 2페이지에서 실패한다
+        // 실제 사고(9페이지에서 실패)를 재현한다. 여기서는 2페이지에서 실패한다
         assertThrows(YouthApiException.class, () -> collector(5, 5, 2).collectAll());
 
         Map<String, Object> run = lastRun();
@@ -70,6 +72,8 @@ class PolicyCollectorTest {
     // ---------- 도우미 ----------
 
     /**
+     * 가짜 클라이언트를 쓰는 수집기를 만든다.
+     *
      * @param reportedTotal API 가 알려주는 전체 건수(totCount)
      * @param actualItems   실제로 돌려줄 건수. 이보다 뒤 페이지는 빈 목록이다
      * @param failAtPage    이 페이지에서 예외를 던진다. 0 이면 실패하지 않는다

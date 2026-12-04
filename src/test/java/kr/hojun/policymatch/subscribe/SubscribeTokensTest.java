@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** 확인 · 수신거부 토큰 (D-032) */
+/** 확인 · 수신거부 토큰. (D-032) */
 class SubscribeTokensTest {
 
     @Test

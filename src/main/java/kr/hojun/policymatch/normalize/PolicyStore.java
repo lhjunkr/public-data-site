@@ -12,10 +12,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * 출처별 정규화기가 같이 쓰는 policy · 연결 표 쓰기 (12/10, D-029).
+ * 출처별 정규화기가 함께 쓰는 policy · 연결 테이블 저장소.
  *
- * 모든 메서드가 출처(source)를 받는다. 다른 출처의 행은 읽지도, 바꾸지도 않는다.
- * 온통청년 정규화기(PolicyNormalizer)는 같은 일을 자기 안에 따로 갖고 있다. 잘 돌고 있는 코드라 이번에 옮기지 않았다.
+ * 모든 메서드가 출처(source)를 받는다. 다른 출처의 행은 읽지도 바꾸지도 않는다.
+ * 온통청년 정규화기(PolicyNormalizer)는 같은 기능을 자체적으로 갖고 있다(잘 돌고 있는 코드라 옮기지 않았다).
+ *
+ * 배경: docs/decisions.md D-029
  */
 @Repository
 public class PolicyStore {
@@ -53,8 +55,8 @@ public class PolicyStore {
     }
 
     /**
-     * 이 출처의 마지막 성공 수집 이후에 받은 원본(D-017). 그보다 이전 것은 API 에서 사라진 것이다.
-     * 성공한 수집이 없으면 빈 목록이다.
+     * 이 출처의 마지막 성공 수집 이후에 받은 원본. 그보다 이전에 받은 것은 API 에서 사라진 것이다.
+     * 성공한 수집이 없으면 빈 목록.
      */
     public List<String> rawSinceLastSuccess(Source source) {
         return jdbc.queryForList("""
@@ -67,7 +69,7 @@ public class PolicyStore {
     }
 
     /**
-     * rawSinceLastSuccess 와 같은 원본을 번호와 함께 돌려준다 (12/11).
+     * rawSinceLastSuccess 와 같은 원본을 정책 번호와 함께 돌려준다.
      * 마이홈은 임대 · 분양 구분이 원본 안이 아니라 번호 접두어(rent- · sale-)에 있어 번호가 필요하다.
      */
     public List<RawRow> rawRowsSinceLastSuccess(Source source) {
@@ -81,7 +83,7 @@ public class PolicyStore {
                 source.code(), source.code());
     }
 
-    /** 원본 한 행: 번호와 원본 JSON 글자. */
+    /** 원본 한 행: 정책 번호와 원본 JSON 문자열. */
     public record RawRow(String policyNo, String rawJson) {}
 
     /** 한 행을 넣거나 덮어쓰고, 그 행의 id 를 돌려준다. 다시 나타난 정책은 active = TRUE 로 돌아온다. */
@@ -101,8 +103,8 @@ public class PolicyStore {
     }
 
     /**
-     * 한 정책의 연결 표(policy_sido / policy_job / policy_category)를 values 와 같게 맞추고 연결 수를 돌려준다.
-     * 이미 같으면 아무것도 쓰지 않는다. table · column 은 정규화기 안의 상수만 넘긴다(사용자 입력이 아니다).
+     * 한 정책의 연결 테이블(policy_sido / policy_job / policy_category)을 values 와 같게 맞추고 연결 수를 돌려준다.
+     * 이미 같으면 아무것도 쓰지 않는다. table · column 에는 정규화기 안의 상수만 넘긴다(사용자 입력이 아니다).
      */
     public int syncLinks(String table, String column, long policyId, Set<String> values) {
         List<String> current = jdbc.queryForList(
@@ -119,7 +121,7 @@ public class PolicyStore {
 
     /**
      * 이 출처의 활성 · 마감 전 정책이 가진 신청 · 참고 주소 중 host 가 들어간 것. 다른 출처와 같은 공고를 찾는 데 쓴다.
-     * 마감이 지난 정책은 화면에 안 나오므로 빼야, 그 정책 때문에 아직 모집 중인 공고를 숨기는 일이 없다.
+     * 마감이 지난 정책은 화면에 나오지 않으므로 빼야 한다. 그래야 그 정책 때문에 아직 모집 중인 공고를 숨기는 일이 없다.
      */
     public List<String> openPolicyUrlsContaining(Source source, String host) {
         String like = "%" + host + "%";
@@ -137,7 +139,7 @@ public class PolicyStore {
     }
 
     /**
-     * 이 출처의 활성 · 마감 전 정책의 (기관, 제목). 다른 출처와 같은 공고가 있는지 세는 데만 쓴다(12/14, 합치지는 않는다).
+     * 이 출처의 활성 · 마감 전 정책의 (기관, 제목). 다른 출처와 같은 공고가 있는지 세는 데만 쓴다(합치지는 않는다).
      */
     public List<OrgTitle> openOrgTitles(Source source) {
         return jdbc.query("""
@@ -148,7 +150,7 @@ public class PolicyStore {
 
     public record OrgTitle(String org, String title) {}
 
-    /** 이 출처의 지금 활성 정책 수. 대량 비활성 상한의 기준이다. */
+    /** 이 출처의 현재 활성 정책 수. 대량 비활성 상한의 기준이다. */
     public int countActive(Source source) {
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM policy WHERE source = ? AND active = TRUE",
                 Integer.class, source.code());
@@ -158,7 +160,7 @@ public class PolicyStore {
     /**
      * deactivateOthers 가 비활성으로 바꿀 행 중 마감 전인 것(마감일이 없거나 오늘 이후)의 수. 바꾸지 않고 세기만 한다.
      * 대량 비활성 상한(MassDeactivationGuard)이 이 수를 본다. 마감일이 지나 응답에서 빠진 공고는 정상적으로 사라진 것이라
-     * 세지 않는다(D-019 "12/16 추가"). 오늘(DB 시간대 +09:00 = 한국 날짜)이 마감인 공고는 아직 신청할 수 있으므로 센다.
+     * 세지 않는다. 오늘(DB 시간대 +09:00 = 한국 날짜)이 마감인 공고는 아직 신청할 수 있으므로 센다.
      */
     public int countToDeactivate(Source source, List<String> selectedNos) {
         Integer n = jdbc.queryForObject(

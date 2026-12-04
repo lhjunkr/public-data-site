@@ -23,25 +23,27 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * K-Startup 지원사업 공고 원본(policy_raw, source = kstartup)을 검색용 표로 옮긴다 (12/10, D-029).
+ * K-Startup 지원사업 공고 원본(policy_raw, source = kstartup)을 검색용 테이블로 옮긴다.
  *
- * 칸 옮기기 (docs/erd.md "소스별로 칸에 넣는 값")
+ * [필드 매핑] docs/erd.md "소스별로 칸에 넣는 값"
  *  - 제목 biz_pbanc_nm · 기관 pbanc_ntrp_nm · 접수 시작/마감 pbanc_rcpt_bgng_dt/end_dt · 신청 주소 detl_pg_url
- *  - 나이: 세 구간을 합친 범위(KstartupAge). 정확한 나이는 글(aply_trgt_ctnt)에만 있어 '확인 필요'로 둔다(D-003)
- *  - 지역: supt_regin → 시도 코드(SidoNames). "전국"은 모든 시도로 펼친다. 시군구 표(policy_region)는 쓰지 않는다(D-027)
+ *  - 나이: 세 구간을 합친 범위(KstartupAge). 정확한 나이는 글(aply_trgt_ctnt)에만 있어 '확인 필요'로 둔다
+ *  - 지역: supt_regin → 시도 코드(SidoNames). "전국"은 모든 시도로 펼친다. 시군구 테이블(policy_region)은 쓰지 않는다
  *  - 분류: 칩은 일자리 · 창업(jobs.startup) 하나. 원본 분야(supt_biz_clsfc)는 category_medium 과 지원 내용에 남긴다
- *  - 취업 상태: 제한없음(0013010) 한 줄 → 지금 매칭 SQL 이 그대로 통과시킨다
- *  - 소득: 비움 → 매칭은 '판단불가'를 내고, 화면이 출처를 보고 소득 표시를 숨긴다
- *  - 글: HTML 엔티티를 풀고(TextCleaner) 지원 내용에 화면용으로 정리한다. 담당자 이메일 · 전화 · 팩스 칸은 싣지 않는다
+ *  - 취업 상태: 제한없음(0013010) 한 행 → 매칭 SQL 이 그대로 통과시킨다
+ *  - 소득: 비운다 → 매칭은 '판단불가'를 내고, 화면은 출처를 보고 소득 표시를 숨긴다
+ *  - 글: HTML 엔티티를 풀고(TextCleaner) 지원 내용을 화면용으로 정리한다. 담당자 이메일 · 전화 · 팩스 칸은 싣지 않는다
  *
- * 다른 출처와 같은 공고 (D-029 ⑤ "같은 식별자가 있을 때만")
+ * [다른 출처와 같은 공고] 공통 식별자가 있을 때만 같은 공고로 본다.
  *  - 마감 전 활성 온통청년 정책의 신청 · 참고 주소가 K-Startup 공고 번호(pbancSn)를 가리키면 같은 공고다.
  *    이 공고는 싣지 않고 duplicates 로 센다. 온통청년 쪽을 남기는 이유: 나이 · 소득 · 취업 상태 조건이 더 자세하다.
- *  - 제목이 비슷하다고 합치지 않는다. 잘못 합치면 공고가 사라진다(D-001).
+ *  - 제목이 비슷하다고 합치지 않는다. 잘못 합치면 공고가 사라진다.
  *
- * 선정 · 비활성 · 실패 격리 · 대량 변경 감지는 온통청년 정규화기와 같은 규칙을 이 출처 안에서만 쓴다(D-014 · D-017 · D-019).
- *  - 승인 상태 칸이 없다. 수집할 때 이미 모집 중(rcrt_prgs_yn = Y)만 받았다.
- *  - 마감은 여기서 거르지 않고 매칭할 때 거른다(D-008).
+ * 선정 · 비활성 · 실패 격리 · 대량 변경 감지는 온통청년 정규화기와 같은 규칙을 이 출처 안에서만 적용한다.
+ *  - 승인 상태 칸이 없다. 수집 단계에서 이미 모집 중(rcrt_prgs_yn = Y)인 공고만 받았다.
+ *  - 마감은 여기서 거르지 않고 매칭할 때 거른다.
+ *
+ * 배경: docs/decisions.md D-001 · D-003 · D-008 · D-014 · D-017 · D-019 · D-027 · D-029
  */
 @Service
 public class KstartupNormalizer implements SourceNormalizer {
@@ -49,7 +51,7 @@ public class KstartupNormalizer implements SourceNormalizer {
     private static final Logger log = LoggerFactory.getLogger(KstartupNormalizer.class);
     private static final Source SOURCE = Source.KSTARTUP;
 
-    /** 화면 칩: 일자리 탭 · 창업 칩 (application.yml 의 category.tabs) */
+    /** 화면 칩: 일자리 탭 · 창업 칩(application.yml 의 category.tabs). */
     static final String CHIP = "jobs.startup";
     static final String CATEGORY_LARGE = "창업";
 
@@ -57,11 +59,11 @@ public class KstartupNormalizer implements SourceNormalizer {
     static final String KSTARTUP_HOST = "k-startup.go.kr";
     private static final Pattern PBANC_SN = Pattern.compile("[?&]pbancSn=(\\d+)");
 
-    /** 이 날 이후의 마감일은 "상시"로 본다(D-029: 9999-09-09 같은 값). */
+    /** 이 날 이후의 마감일은 "상시"로 본다(9999-09-09 같은 값). */
     static final LocalDate OPEN_ENDED_FROM = LocalDate.of(2099, 1, 1);
     private static final DateTimeFormatter YYYYMMDD = DateTimeFormatter.BASIC_ISO_DATE;
 
-    /** D-019: 정책 단위 실패를 이만큼(또는 후보의 1%)까지는 건너뛰고, 넘으면 전체를 되돌린다. */
+    /** 실패 허용 한도: 정책 단위 실패를 이만큼(또는 후보의 1%)까지는 건너뛰고, 넘으면 전체를 되돌린다. */
     static final int MIN_FAILURE_LIMIT = 10;
 
     private final PolicyStore store;
@@ -70,7 +72,7 @@ public class KstartupNormalizer implements SourceNormalizer {
 
     /**
      * 칩 코드를 여기서 직접 정하므로, 묶음표(category.tabs)에서 그 칩이 사라지거나 닫히면 공고가 조용히 검색에서 빠진다.
-     * 그래서 앱이 뜰 때 확인하고, 어긋나면 시작을 실패시킨다(CategoryCatalog 와 같은 방식).
+     * 그래서 앱이 뜰 때 확인하고, 맞지 않으면 시작을 실패시킨다(CategoryCatalog 와 같은 방식).
      */
     public KstartupNormalizer(PolicyStore store, SidoNames sidoNames, ObjectMapper objectMapper,
                               CategoryCatalog categories) {
@@ -94,7 +96,7 @@ public class KstartupNormalizer implements SourceNormalizer {
         return run(false);
     }
 
-    /** 같은 객체 안의 호출은 스프링 프록시를 거치지 않으므로, 바깥에서 부르는 두 메서드에 모두 트랜잭션을 붙인다. */
+    /** 같은 객체 안의 호출은 스프링 프록시를 거치지 않으므로, 외부에서 부르는 두 메서드 모두에 트랜잭션을 붙인다. */
     @Override
     @Transactional
     public NormalizeResult normalizeAllowingMassDeactivation() {
@@ -131,7 +133,7 @@ public class KstartupNormalizer implements SourceNormalizer {
             String region = TextCleaner.clean(text(n, "supt_regin"));
             Set<String> sidos = sidoNames.codesOf(region);
             if (sidos.isEmpty()) {
-                // 모르는 지역 이름이면 어느 시도 검색에도 나오지 않는다. 설정(sido.regions)에 넣어야 한다
+                // 모르는 지역 이름이면 어느 시도 검색에도 나오지 않는다. 설정(sido.regions)에 이름을 추가해야 한다
                 noRegion++;
                 unknownRegions.add(String.valueOf(region));
             }
@@ -148,7 +150,7 @@ public class KstartupNormalizer implements SourceNormalizer {
                         store.syncLinks("policy_job", "job_code", policyId, Set.of(JobStatus.UNLIMITED_CODE)),
                         store.syncLinks("policy_category", "category_code", policyId, Set.of(CHIP)) };
             } catch (DataAccessException e) {
-                // D-019: 한 공고가 실패해도 나머지는 계속한다. 실패한 공고는 선정 목록에 없으므로 비활성이 된다
+                // 한 공고가 실패해도 나머지는 계속한다. 실패한 공고는 선정 목록에 없으므로 비활성이 된다
                 failedNos.add(policyNo);
                 log.warn("K-Startup 공고 {} 정규화 실패 — 건너뜀: {}", policyNo, e.getMostSpecificCause().getMessage());
                 continue;
@@ -170,7 +172,7 @@ public class KstartupNormalizer implements SourceNormalizer {
                     + "성공한 수집(collect_run 의 kstartup SUCCESS)이 있는지, policy_raw 가 비어 있지 않은지 확인하십시오.");
         }
 
-        // D-019 "12/8 추가": 바꾸기 전에 몇 건이 꺼질지 세고, 상한을 넘으면 바꾸지 않고 멈춘다
+        // 반영하기 전에 몇 건이 비활성될지 세고, 상한을 넘으면 반영하지 않고 멈춘다(대량 비활성 방지)
         int toDeactivate = store.countToDeactivate(SOURCE, selectedNos);
         if (allowMassDeactivation) {
             if (toDeactivate > MassDeactivationGuard.limitFor(activeBefore)) {
@@ -192,7 +194,7 @@ public class KstartupNormalizer implements SourceNormalizer {
                         + "duplicates={} deactivated={} ({}ms)",
                 policies, sidoLinks, jobLinks, categoryLinks, noRegion, skipped, failedNos.size(), duplicates,
                 deactivated, System.currentTimeMillis() - startedMs);
-        // uncategorized: K-Startup 은 칩을 늘 붙이므로 0. 대신 지역을 못 찾은 수를 로그로 남긴다
+        // uncategorized: K-Startup 은 칩을 항상 붙이므로 0. 대신 지역을 못 찾은 수를 로그에 남긴다
         return new NormalizeResult(rawRows.size(), policies, sidoLinks, jobLinks, categoryLinks,
                 0, skipped, failedNos.size(), deactivated, duplicates);
     }
@@ -241,8 +243,8 @@ public class KstartupNormalizer implements SourceNormalizer {
     }
 
     /**
-     * 상세 조회(지원 내용 보기)에 보일 글. 표 칸에 없는 공고 정보를 사람이 읽을 순서로 모은다(D-029 ②).
-     * 담당자 이메일(aply_mthd_eml_rcpt_istc) · 팩스 · 방문 주소 · 전화(prch_cnpl_no)는 넣지 않는다 — 원본 사이트에서 확인한다.
+     * 상세 조회(지원 내용 보기)에 보일 글. 테이블 칼럼에 없는 공고 정보를 읽기 좋은 순서로 모은다.
+     * 담당자 이메일(aply_mthd_eml_rcpt_istc) · 팩스 · 방문 주소 · 전화(prch_cnpl_no)는 넣지 않는다(원본 사이트에서 확인).
      */
     String supportContent(JsonNode n) {
         StringBuilder out = new StringBuilder();
@@ -281,7 +283,7 @@ public class KstartupNormalizer implements SourceNormalizer {
         if (url == null || !url.contains(KSTARTUP_HOST)) {
             return out;
         }
-        // 온통청년 주소에 &amp; 가 그대로 든 것이 있다(11/26 실측: …PBC010&amp;schM=view&amp;pbancSn=176019). 풀고 찾는다
+        // 온통청년 주소에 &amp; 가 그대로 든 경우가 있다(실측: …PBC010&amp;schM=view&amp;pbancSn=176019). 엔티티를 풀고 찾는다
         Matcher m = PBANC_SN.matcher(TextCleaner.decodeEntities(url));
         while (m.find()) {
             out.add(m.group(1));
@@ -332,8 +334,8 @@ public class KstartupNormalizer implements SourceNormalizer {
     }
 
     /**
-     * 칸의 글을 JSON 이스케이프를 푼 그대로 꺼낸다(\n → 줄바꿈). 숫자 칸(pbanc_sn)은 숫자 그대로의 글자.
-     * Jackson 2 → 3 에서 값 추출 메서드 이름이 바뀌어, 버전과 상관없는 toString() + readValue 로 꺼낸다(JsonNodes 와 같은 이유).
+     * 필드 값을 JSON 이스케이프를 푼 문자열로 꺼낸다(\n → 줄바꿈). 숫자 필드(pbanc_sn)는 숫자를 문자열로 돌려준다.
+     * Jackson 2 → 3 에서 값 추출 메서드 이름이 바뀌었으므로, 버전과 관계없는 toString() + readValue 로 꺼낸다(JsonNodes 와 같은 이유).
      */
     private String text(JsonNode node, String field) {
         JsonNode v = node.path(field);

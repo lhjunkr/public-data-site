@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 관리 API 가 돌려주는 날짜별 지표 (12/19).
+ * 관리 API 가 돌려주는 날짜별 지표.
  *
  * @param flushedNow 조회하면서 메모리에서 DB 로 옮긴 칸 수
  * @param days       최근 날짜부터. totals = 지표별 합계, detail = 지표 → (세부 → 횟수, 많은 순)
@@ -16,7 +16,7 @@ public record UsageReport(int flushedNow, List<Day> days) {
 
     public record Day(LocalDate date, Map<String, Long> totals, Map<String, Map<String, Long>> detail) {}
 
-    /** rows 는 날짜 내림차순 · 지표 · 횟수 내림차순으로 정렬돼 있어야 한다 (UsageStore.since) */
+    /** rows 는 날짜 내림차순 · 지표 · 횟수 내림차순으로 정렬돼 있어야 한다(UsageStore.since 의 순서). */
     static UsageReport of(List<UsageCount> rows, int flushedNow) {
         Map<LocalDate, Map<String, Long>> totals = new LinkedHashMap<>();
         Map<LocalDate, Map<String, Map<String, Long>>> detail = new LinkedHashMap<>();

@@ -10,11 +10,13 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
 /**
- * 카카오 '연결 끊기' (D-031, 12/25 탈퇴). POST https://kapi.kakao.com/v1/user/unlink
+ * 카카오 '연결 끊기'(회원 탈퇴 시). POST https://kapi.kakao.com/v1/user/unlink
  *
- * 사용자 토큰 대신 앱의 어드민 키(Authorization: KakaoAK …)로 부른다 — 로그인 때 받은 토큰은 바로 버렸기 때문이다
- * (DiscardingAuthorizedClientRepository). 어드민 키는 서버의 .env 에만 두고, 카카오 콘솔에서 연결 끊기만 허용한다.
- * 연결을 끊으면 카카오 쪽의 동의도 사라져, 다시 로그인하면 동의 화면이 처음처럼 나온다.
+ * 사용자 토큰 대신 앱의 어드민 키(Authorization: KakaoAK …)로 부른다. 로그인 때 받은 토큰은 바로 버렸기 때문이다
+ * (DiscardingAuthorizedClientRepository). 어드민 키는 서버의 .env 에만 두고, 카카오 콘솔에서 연결 끊기 용도로만 허용한다.
+ * 연결을 끊으면 카카오 쪽 동의도 사라져, 다시 로그인하면 처음처럼 동의 화면이 나온다.
+ *
+ * 배경: docs/decisions.md D-031
  */
 @Component
 public class KakaoUnlinkClient {
@@ -34,7 +36,8 @@ public class KakaoUnlinkClient {
     }
 
     /**
-     * 연결을 끊는다. 어드민 키가 없으면 부르지 않고 false. 카카오가 2xx 가 아니면 예외(RestClientException).
+     * 연결을 끊는다. 어드민 키가 없으면 호출하지 않고 false 를 돌려준다.
+     * 카카오 응답이 2xx 가 아니면 RestClientException 을 던진다.
      *
      * @param memberNo 카카오 회원번호
      */

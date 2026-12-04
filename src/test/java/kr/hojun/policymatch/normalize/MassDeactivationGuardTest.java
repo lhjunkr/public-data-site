@@ -9,8 +9,10 @@ import kr.hojun.policymatch.collect.Source;
 import org.junit.jupiter.api.Test;
 
 /**
- * 대량 비활성 상한의 경계값 (D-019 "12/8 추가"). DB 없이 규칙만 본다.
+ * 대량 비활성 상한의 경계값. DB 없이 규칙만 확인한다.
  * 상한 = max(50, 정규화 전 활성의 10%). 상한과 같으면 통과, 1건이라도 넘으면 멈춘다.
+ *
+ * 배경: docs/decisions.md D-019
  */
 class MassDeactivationGuardTest {
 

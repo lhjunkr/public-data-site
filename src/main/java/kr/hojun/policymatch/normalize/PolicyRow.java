@@ -3,8 +3,8 @@ package kr.hojun.policymatch.normalize;
 import java.time.LocalDate;
 
 /**
- * policy 표 한 행에 넣을 값 (12/10). 출처별 정규화기가 원본을 이 모양으로 바꾸고, PolicyStore 가 그대로 넣는다.
- * 칸 이름은 policy 표와 같다. 출처에 없는 값은 null 로 둔다(D-029 ③: 나이 · 소득이 없으면 비움).
+ * policy 테이블 한 행에 넣을 값. 출처별 정규화기가 원본을 이 형태로 바꾸고, PolicyStore 가 그대로 저장한다.
+ * 필드 이름은 policy 테이블 칼럼과 같다. 출처에 없는 값은 null 로 둔다(예: 나이 · 소득 칸이 없는 출처).
  */
 public record PolicyRow(
         String policyNo,

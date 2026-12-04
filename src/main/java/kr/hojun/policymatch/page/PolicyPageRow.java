@@ -4,9 +4,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 상세 페이지 한 장에 필요한 DB 값 그대로 (12/22). 화면에 보일 글로 바꾸는 일은 PolicyPageView 가 한다.
+ * 상세 페이지 한 장에 필요한 DB 값(가공 전). 화면에 보일 글로 바꾸는 일은 PolicyPageView 가 한다.
  *
- * @param chips 이 정책의 열린 칩 코드 ("탭.칩", 예: housing.rent). 분류 이름을 만들 때 쓴다
+ * @param chips 이 정책의 열린 칩 코드("탭.칩", 예: housing.rent). 분류 이름을 만들 때 쓴다
  */
 public record PolicyPageRow(
         long id,
