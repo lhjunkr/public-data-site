@@ -4,8 +4,10 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
@@ -64,6 +66,42 @@ public class CollectRunStore {
                 WHERE source = ? AND status = 'SUCCESS'
                 """, String.class, source.code());
         return Optional.ofNullable(text);
+    }
+
+    /**
+     * 실행 기록 한 줄(관리자 화면용). 시각은 lastSuccessStartedAt 과 같은 이유로 DB 에서 문자열로 꺼낸다.
+     *
+     * @param status    RUNNING · SUCCESS · FAILED. 앱이 수집 도중 꺼지면 RUNNING 으로 남는다
+     * @param totCount  API 가 알려준 전체 건수(끝나기 전에는 null)
+     * @param itemsSeen 실제로 받은 건수(끝나기 전에는 null)
+     * @param message   실패 사유(성공이면 보통 null)
+     */
+    public record RunRow(long id, String source, String status, String startedAt, String finishedAt,
+                         Integer totCount, Integer itemsSeen, String message) {}
+
+    private static final String RUN_SELECT = """
+            SELECT id, source, status,
+                   DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS started_text,
+                   DATE_FORMAT(finished_at, '%Y-%m-%d %H:%i:%s') AS finished_text,
+                   tot_count, items_seen, message
+            FROM collect_run
+            """;
+
+    private static final RowMapper<RunRow> RUN_ROW = (rs, i) -> new RunRow(
+            rs.getLong("id"), rs.getString("source"), rs.getString("status"),
+            rs.getString("started_text"), rs.getString("finished_text"),
+            rs.getObject("tot_count", Integer.class), rs.getObject("items_seen", Integer.class),
+            rs.getString("message"));
+
+    /** 이 출처의 가장 최근 실행(성공 · 실패 · 실행 중 모두). 한 번도 없으면 빈 Optional. */
+    public Optional<RunRow> lastRun(Source source) {
+        return jdbc.query(RUN_SELECT + "WHERE source = ? ORDER BY started_at DESC, id DESC LIMIT 1",
+                RUN_ROW, source.code()).stream().findFirst();
+    }
+
+    /** 모든 출처의 최근 실행 limit 건(새것부터). */
+    public List<RunRow> recent(int limit) {
+        return jdbc.query(RUN_SELECT + "ORDER BY started_at DESC, id DESC LIMIT ?", RUN_ROW, limit);
     }
 
     public void finish(long id, String status, int totCount, int itemsSeen, String message) {

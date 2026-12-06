@@ -1,34 +1,23 @@
 package kr.hojun.policymatch.alert;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
-import kr.hojun.policymatch.admin.AdminToken;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
-/** 알림 시험 API. 스프링 없이 토큰 확인과 발송만 확인한다. */
+/**
+ * 알림 시험 API. 스프링 없이 발송만 확인한다.
+ * 권한(ADMIN 만)은 컨트롤러가 아니라 시큐리티 규칙이 확인하므로 AdminAccessTest · SecurityRulesTest 에서 본다(D-036).
+ */
 class AdminAlertControllerTest {
 
     private final FakeAlertSender alert = new FakeAlertSender();
-    private final AdminAlertController controller = new AdminAlertController(alert, new AdminToken("test-token"));
+    private final AdminAlertController controller = new AdminAlertController(alert);
 
     @Test
-    void 토큰이_맞으면_시험_알림을_한_건_보낸다() {
-        controller.send("test-token");
+    void 부르면_시험_알림을_한_건_보낸다() {
+        controller.send();
 
         assertEquals(List.of(AdminAlertController.MESSAGE), alert.sent);
-    }
-
-    @Test
-    void 토큰이_없거나_틀리면_401이고_보내지_않는다() {
-        ResponseStatusException none = assertThrows(ResponseStatusException.class, () -> controller.send(null));
-        ResponseStatusException wrong = assertThrows(ResponseStatusException.class, () -> controller.send("nope"));
-
-        assertEquals(HttpStatus.UNAUTHORIZED, none.getStatusCode());
-        assertEquals(HttpStatus.UNAUTHORIZED, wrong.getStatusCode());
-        assertEquals(0, alert.sent.size());
     }
 }

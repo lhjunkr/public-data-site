@@ -22,6 +22,8 @@ import org.springframework.stereotype.Repository;
  *  - 테이블에는 정책 번호만 있다. 목록은 policy 와 조인해 현재 제목 · 분류 · 마감일을 준다.
  *  - 상한은 브라우저 저장본과 같은 200개(favorites.js 의 MAX). 합칠 때 넘치는 것은 버린다.
  *  - 비활성 정책(원본에서 내려감)도 목록에 남긴다. 브라우저 저장본과 같은 동작이다(누르면 상세 페이지가 404 안내).
+ *  - 관리자가 숨긴 정책(D-036)은 목록에서 뺀다. 숨기는 이유가 제목 · 내용 자체의 문제일 수 있어 제목도 보여 주지 않는다.
+ *    즐겨찾기 줄은 지우지 않으므로 숨김을 풀면 다시 보인다.
  *
  * 배경: docs/decisions.md D-031
  */
@@ -38,7 +40,7 @@ public class FavoriteStore {
                    p.apply_period_cd, p.apply_start_date, p.apply_end_date, f.created_at
             FROM member_favorite f
             JOIN policy p ON p.id = f.policy_id
-            WHERE f.member_id = :memberId
+            WHERE f.member_id = :memberId AND p.hidden = FALSE
             ORDER BY f.created_at DESC, p.id DESC
             """;
 

@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -72,6 +73,11 @@ public class PolicyBatch {
         this.collectors = bySource(collectors, SourceCollector::source, "수집기");
         this.normalizers = bySource(normalizers, SourceNormalizer::source, "정규화기");
         this.events = events;
+    }
+
+    /** 지금 실행 중인 작업 이름(예: "수집+정규화(kstartup)"). 없으면 빈 값. 관리자 화면의 '실행 중' 표시에 쓴다. */
+    public Optional<String> running() {
+        return Optional.ofNullable(running.get());
     }
 
     /** 온통청년 수집. 관리 API /collect 의 기본값이다. */

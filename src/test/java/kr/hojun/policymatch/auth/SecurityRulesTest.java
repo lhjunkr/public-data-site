@@ -102,7 +102,9 @@ class SecurityRulesTest {
 
     @Test
     void 관리용_API는_CSRF가_아니라_관리용_토큰이_막는다() throws Exception {
-        // 403(CSRF) 이 아니라 AdminToken 의 401(틀린 토큰) 또는 503(서버에 토큰 없음)이어야 한다
+        // 헤더를 단 요청은 CSRF 검사에서 빠진다. 403(CSRF) 이 아니라 AdminTokenFilter 의
+        // 401(틀린 토큰) 또는 503(서버에 토큰 없음)이어야 한다. 로컬 .env 에 토큰이 있으면 401, CI 처럼 없으면 503
+        // 역할별 규칙(비로그인 401 · 일반 회원 403 · 관리자 200)은 AdminAccessTest 에서 본다(D-036)
         int status = mvc.perform(post("/api/v1/admin/alert-test").header("X-Admin-Token", "wrong-token")
                         .with(from("198.51.100.3")))
                 .andReturn().getResponse().getStatus();

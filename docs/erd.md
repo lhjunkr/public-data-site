@@ -56,6 +56,7 @@ erDiagram
         date     apply_end_date "NULL = 상시"
         int      view_count "정렬 기준"
         boolean  active "서비스 대상 여부"
+        boolean  hidden "관리자가 숨김 (D-036)"
     }
 
     REGION {
@@ -173,7 +174,7 @@ SELECT p.*,
          ELSE                                                                'MET'
        END AS income_status
 FROM policy p
-WHERE p.active = TRUE
+WHERE p.active = TRUE AND p.hidden = FALSE                             -- 관리자가 숨긴 정책 제외 (D-036)
   AND ( ( (p.min_age IS NULL OR p.min_age = 0 OR p.min_age <= :age)
           AND (p.max_age IS NULL OR p.max_age = 0 OR :age <= p.max_age) )
         OR (p.max_age > 0 AND p.min_age > p.max_age) )                    -- 뒤집힌 값은 포함 (D-001)
@@ -216,6 +217,12 @@ ORDER BY p.view_count DESC, p.id
 | V8 | `feedback` | D-024 |
 | V9 | `policy_sido` (시도 단위 연결 표) + 기존 `policy_region`으로 채움 | D-027 |
 | V10 | `source` 칸(기본값 `youth`) · 유니크 키 `(source, policy_no)` · `collect_run.source` | D-029 |
+| V11 | `usage_daily` (사용 지표 하루 합계) | D-024 |
+| V12 | `policy.apply_period_cd` (신청기간 구분) | D-033 |
+| V13 | `member` · `member_favorite` | D-031 |
+| V14 | `subscription` (알림 구독 · 이중 확인) | D-032 |
+| V15 | `subscription.last_digest_at` · 주간 요약 차례 인덱스 | D-032 |
+| V16 | `policy.hidden` · `hidden_reason` · `hidden_at` (관리자 숨김, 정규화가 바꾸지 않음) | D-036 |
 
 ## 변경안 (D-029) — 새 데이터원 4개
 

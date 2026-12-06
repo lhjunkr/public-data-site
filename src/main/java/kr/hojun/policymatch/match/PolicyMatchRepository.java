@@ -19,6 +19,7 @@ import org.springframework.stereotype.Repository;
  * 매칭 SQL 은 손으로 작성 · 검증한 SQL 을 그대로 옮긴 것이다.
  * 값은 문자열로 이어 붙이지 않고 이름 붙은 파라미터(:age, :sido, :income)로 넘기므로 SQL 인젝션이 불가능하다.
  * 비활성 정책(선정 규칙에서 빠진 것, p.active = FALSE)은 결과에 내보내지 않는다(D-014).
+ * 관리자가 숨긴 정책(p.hidden = TRUE)도 내보내지 않는다(D-036). 상세 조회 · 신청처 이동도 같다.
  *
  * [나이 (D-015)] age_limit_yn 표시값은 보지 않고 나이 값만 본다.
  *  - 최소 · 최대가 0 또는 NULL 이면 그쪽 경계가 없다. 0/0 = 제한 없음, 18/0 = 18세 이상, 0/39 = 39세 이하.
@@ -81,7 +82,7 @@ public class PolicyMatchRepository {
                      ELSE                                                                'MET'
                    END AS income_status
             FROM policy p
-            WHERE p.active = TRUE
+            WHERE p.active = TRUE AND p.hidden = FALSE
               AND ( ( (p.min_age IS NULL OR p.min_age = 0 OR p.min_age <= :age)
                       AND (p.max_age IS NULL OR p.max_age = 0 OR :age <= p.max_age) )
                     OR (p.max_age > 0 AND p.min_age > p.max_age) )
@@ -107,21 +108,22 @@ public class PolicyMatchRepository {
             ORDER BY policy_id, category_code
             """;
 
-    /** 상세 조회. 비활성 정책은 목록과 마찬가지로 상세로도 내주지 않는다. */
+    /** 상세 조회. 비활성 · 숨긴 정책은 목록과 마찬가지로 상세로도 내주지 않는다. */
     private static final String DETAIL_SQL = """
             SELECT id, title, support_content
             FROM policy
-            WHERE id = :id AND active = TRUE
+            WHERE id = :id AND active = TRUE AND hidden = FALSE
             """;
 
     /**
      * 신청처 이동(/go/{id})에 쓸 두 주소. 비활성 정책도 돌려준다.
      * 열어 둔 화면의 링크를 정책이 내려간 다음 날 눌러도, 404 보다는 원래 가려던 곳으로 보내는 편이 낫기 때문이다.
+     * 숨긴 정책은 돌려주지 않는다(D-036). 숨기는 이유가 '잘못된 주소 · 내용'일 수 있어 그곳으로 보내면 안 된다.
      */
     private static final String LINKS_SQL = """
             SELECT apply_url, ref_url
             FROM policy
-            WHERE id = :id
+            WHERE id = :id AND hidden = FALSE
             """;
 
     /**
