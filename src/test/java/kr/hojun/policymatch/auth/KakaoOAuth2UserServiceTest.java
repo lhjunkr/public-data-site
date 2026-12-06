@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import kr.hojun.policymatch.admin.AdminMembers;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -37,6 +40,23 @@ class KakaoOAuth2UserServiceTest {
         // 권한 안에도 응답 사본이 남지 않는다(기본 구현은 OAuth2UserAuthority 안에 응답 전체를 복사한다)
         assertEquals(List.of("ROLE_USER"),
                 user.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+    }
+
+    @Test
+    void 관리자_목록에_있는_회원번호만_ADMIN_역할을_받는다() {
+        AdminMembers admins = new AdminMembers("4321098765");
+        OAuth2User admin = new KakaoOAuth2UserService(
+                request -> new DefaultOAuth2User(List.of(new SimpleGrantedAuthority("OAUTH2_USER")),
+                        Map.of("id", 4321098765L), "id"), admins).loadUser(null);
+        OAuth2User member = new KakaoOAuth2UserService(
+                request -> new DefaultOAuth2User(List.of(new SimpleGrantedAuthority("OAUTH2_USER")),
+                        Map.of("id", 1111111111L), "id"), admins).loadUser(null);
+
+        // DefaultOAuth2User 는 권한을 이름순으로 정렬해 둔다(ROLE_ADMIN 이 ROLE_USER 앞). 순서가 아니라 들어 있는지를 본다
+        assertEquals(Set.of("ROLE_USER", "ROLE_ADMIN"),
+                admin.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet()));
+        assertEquals(Set.of("ROLE_USER"),
+                member.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet()));
     }
 
     @Test

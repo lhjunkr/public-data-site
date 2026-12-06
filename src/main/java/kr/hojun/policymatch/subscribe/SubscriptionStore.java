@@ -148,10 +148,13 @@ public class SubscriptionStore {
         jdbc.update("UPDATE subscription SET last_digest_at = NOW() WHERE id = ? AND status = 'ACTIVE'", id);
     }
 
-    /** since 이후 DB 에 처음 들어온 활성 정책 id. policy.created_at 은 매일 갱신(UPSERT)이 바꾸지 않는다. */
+    /**
+     * since 이후 DB 에 처음 들어온 활성 정책 id. policy.created_at 은 매일 갱신(UPSERT)이 바꾸지 않는다.
+     * 숨긴 정책은 뺀다(D-036). 메일 본문은 매칭 결과에서 고르므로 어차피 빠지지만, '새 정책' 판단에서도 같은 기준을 쓴다.
+     */
     public Set<Long> policiesCreatedSince(LocalDateTime since) {
         return new HashSet<>(jdbc.queryForList(
-                "SELECT id FROM policy WHERE active = TRUE AND created_at > ?", Long.class,
+                "SELECT id FROM policy WHERE active = TRUE AND hidden = FALSE AND created_at > ?", Long.class,
                 Timestamp.valueOf(since)));
     }
 

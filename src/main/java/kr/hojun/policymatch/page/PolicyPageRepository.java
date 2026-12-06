@@ -28,7 +28,7 @@ public class PolicyPageRepository {
                    apply_period_text, apply_period_cd, apply_start_date, apply_end_date,
                    apply_url, ref_url
             FROM policy
-            WHERE id = :id AND active = TRUE
+            WHERE id = :id AND active = TRUE AND hidden = FALSE
             """;
 
     /** 열린 탭의 칩만 읽는다. 매칭 결과(PolicyMatchRepository.CATEGORIES_SQL)와 같은 기준이다. */
@@ -47,7 +47,7 @@ public class PolicyPageRepository {
         this.catalog = catalog;
     }
 
-    /** 없거나 비활성이면 빈 Optional. */
+    /** 없거나 비활성이거나 관리자가 숨겼으면(D-036) 빈 Optional. */
     public Optional<PolicyPageRow> find(long id) {
         Optional<PolicyPageRow> row = jdbc.query(PAGE_SQL, new MapSqlParameterSource("id", id), (rs, rowNum) ->
                         new PolicyPageRow(

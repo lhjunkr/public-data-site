@@ -100,6 +100,7 @@
 - 로그인하면 **즐겨찾기가 서버에 저장되어 다른 기기에서도 보입니다.** 로그인할 때 이 브라우저의 즐겨찾기와 합치고, 목록은 최신 제목 · 마감일로 보여 줍니다. 화면 아래 **회원 탈퇴**를 누르면 회원번호와 즐겨찾기를 바로 지우고 카카오 연결도 끊습니다.
 - 검색 결과 위 **이 조건으로 새 정책 알림 받기**로 그 조건의 주간 알림 메일을 신청할 수 있습니다(로그인 불필요). 신청하면 확인 메일이 가고, 메일의 링크에서 '구독 확인'을 눌러야 구독이 시작됩니다. 그 뒤 7일마다 새로 올라온 정책과 7일 안에 마감되는 정책을 보내고, 메일 아래 '수신거부'를 누르면 바로 해지됩니다(D-032).
 - 오른쪽 위 **의견 보내기**로 결과가 이상한 정책이나 불편한 점을 알릴 수 있습니다. 답장을 원하면 이메일을 남길 수 있고(동의 필요), 이메일은 답장한 뒤 또는 90일이 지나면 지웁니다.
+- 운영자는 **관리자 화면(`/admin.html`)**에서 출처별 수집 현황 확인 · 수동 수집 · 받은 의견 처리 · 잘못된 정책 숨기기를 합니다. 관리자로 지정된 카카오 회원번호로 로그인해야 열리고, 일반 회원은 `403`입니다(D-036).
 
 ---
 
@@ -213,15 +214,20 @@ flowchart LR
 | `POST` | `/api/v1/me/favorites/merge` | (로그인 · CSRF) 로그인 직후 한 번: 브라우저 목록을 합치고 전체 목록을 돌려줌 `{items, max, added}` |
 | `DELETE` | `/api/v1/me` | (로그인 · CSRF) 회원 탈퇴 `204` — 회원 · 즐겨찾기 삭제 → 카카오 연결 끊기 → 세션 삭제 |
 | `GET` | `/go/{id}` | 신청처로 이동(`302`, DB에 저장된 그 정책의 주소) + 하루 합계에 1. `?to=ref`는 참고 링크 |
-| `POST` | `/api/v1/admin/refresh` | 수집 → 성공하면 정규화. 기본(`youth`)은 매일 자동 갱신과 같은 일, `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름 (`X-Admin-Token` 필요) |
-| `POST` | `/api/v1/admin/collect` · `/normalize` | 수집 · 정규화를 따로 실행 (`X-Admin-Token` 필요). 둘 다 `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름(기본 `youth`). 정규화가 한 번에 끄는 정책이 상한을 넘으면 반영하지 않고 `409`, 원본을 확인한 뒤 `/normalize?force=true`로 반영 (D-019) |
-| `GET` | `/api/v1/admin/feedback?status=NEW` | 받은 의견 목록, 최근 100건 (`X-Admin-Token` 필요) |
-| `POST` | `/api/v1/admin/feedback/{id}/done` | 답장 · 처리 완료 표시, 이메일 삭제 (`X-Admin-Token` 필요) |
-| `POST` | `/api/v1/admin/alert-test` | 디스코드로 시험 알림 한 건 (`X-Admin-Token` 필요) |
-| `GET` | `/api/v1/admin/match-cache` | 매칭 결과 캐시 상태 — 세대(비운 횟수) · 결과 수 · 정책 수 · 적중 · 빗나감 (`X-Admin-Token` 필요) |
-| `GET` | `/api/v1/admin/subscriptions` | 알림 구독 상태별 줄 수 `{active, pending}` — 주소는 보여 주지 않음 (`X-Admin-Token` 필요) |
-| `POST` | `/api/v1/admin/subscriptions/digest` | 주간 요약을 지금 한 번 실행(예약과 같은 규칙: 마지막 처리 뒤 7일 지난 구독만). `?force=true`는 7일 조건 없이 — 시험용, 실제로 발송됨 (`X-Admin-Token` 필요) |
-| `GET` | `/api/v1/admin/usage?days=7` | 사용 지표 날짜별 합계 — 검색(시도별) · 0건 검색 · 탭 · 신청처 이동(정책별) · 뺀 요청 (`X-Admin-Token` 필요) |
+| `POST` | `/api/v1/admin/refresh` | 수집 → 성공하면 정규화. 기본(`youth`)은 매일 자동 갱신과 같은 일, `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름 (ADMIN) |
+| `POST` | `/api/v1/admin/collect` · `/normalize` | 수집 · 정규화를 따로 실행 (ADMIN). 둘 다 `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름(기본 `youth`). 정규화가 한 번에 끄는 정책이 상한을 넘으면 반영하지 않고 `409`, 원본을 확인한 뒤 `/normalize?force=true`로 반영 (D-019) |
+| `GET` | `/api/v1/admin/sources` | 소스별 수집 현황 — 출처마다 보이는 정책 수 · 숨긴 수 · 마지막 성공 · 가장 최근 실행(실패 사유 포함), 실행 중인 작업, 최근 실행 20건 (ADMIN, D-036) |
+| `GET` | `/api/v1/admin/policies?q=` · `/policies/hidden` | 정책 찾기(번호 · 원본 번호 · 제목 일부, 30건) · 숨긴 정책 목록 (ADMIN, D-036) |
+| `POST` | `/api/v1/admin/policies/{id}/hide` · `/unhide` | 정책 숨기기 `{reason}`(필수 1~200자) · 숨김 풀기. 숨기면 검색 · 상세 · 이동 · 즐겨찾기 · 주간 메일에서 빠지고 결과 캐시를 비움. 매일 갱신이 지나가도 유지 (ADMIN, D-036) |
+| `GET` | `/api/v1/admin/feedback?status=NEW` | 받은 의견 목록, 최근 100건 (ADMIN) |
+| `POST` | `/api/v1/admin/feedback/{id}/done` | 답장 · 처리 완료 표시, 이메일 삭제 (ADMIN) |
+| `POST` | `/api/v1/admin/alert-test` | 디스코드로 시험 알림 한 건 (ADMIN) |
+| `GET` | `/api/v1/admin/match-cache` | 매칭 결과 캐시 상태 — 세대(비운 횟수) · 결과 수 · 정책 수 · 적중 · 빗나감 (ADMIN) |
+| `GET` | `/api/v1/admin/subscriptions` | 알림 구독 상태별 줄 수 `{active, pending}` — 주소는 보여 주지 않음 (ADMIN) |
+| `POST` | `/api/v1/admin/subscriptions/digest` | 주간 요약을 지금 한 번 실행(예약과 같은 규칙: 마지막 처리 뒤 7일 지난 구독만). `?force=true`는 7일 조건 없이 — 시험용, 실제로 발송됨 (ADMIN) |
+| `GET` | `/api/v1/admin/usage?days=7` | 사용 지표 날짜별 합계 — 검색(시도별) · 0건 검색 · 탭 · 신청처 이동(정책별) · 뺀 요청 (ADMIN) |
+
+**ADMIN** = 스프링 시큐리티의 `ADMIN` 역할(D-036). 두 가지로 얻습니다. ① 관리자 화면: 카카오 로그인 + 회원번호가 `ADMIN_KAKAO_MEMBER_NOS`에 있음(`POST`는 `X-CSRF-TOKEN` 헤더 필요, 화면이 알아서 실음) ② 스크립트 · curl: `X-Admin-Token: <ADMIN_TOKEN 값>` 헤더 — 그 요청만 ADMIN이고 세션 · 쿠키를 만들지 않습니다. 비로그인 `401`, 일반 회원 `403`, 틀린 토큰 `401`.
 
 매칭 요청 예시:
 
@@ -294,7 +300,8 @@ docker compose up -d
 |---|---|
 | `MYSQL_ROOT_PASSWORD` · `MYSQL_DATABASE` · `MYSQL_USER` · `MYSQL_PASSWORD` | 로컬 MySQL 컨테이너 설정 |
 | `YOUTH_API_KEY` | 온통청년 Open API 인증키 |
-| `ADMIN_TOKEN` | 관리용 엔드포인트(수집 · 정규화 · 의견 관리)를 보호하는 임의의 문자열 |
+| `ADMIN_TOKEN` | 관리용 엔드포인트를 스크립트 · curl로 부를 때 `X-Admin-Token` 헤더에 넣는 임의의 문자열 |
+| `ADMIN_KAKAO_MEMBER_NOS` | 관리자 화면(`/admin.html`)에 들어갈 카카오 회원번호 (선택, 쉼표로 구분). 카카오 로그인 키가 있어야 쓸 수 있다. 회원번호는 로그인한 뒤 `member` 표의 `provider_user_id` |
 | `KAKAO_ADMIN_KEY` | 탈퇴 때 카카오 연결 끊기용 어드민 키 (선택). 콘솔에서 연결 끊기만 허용한다. 비우면 연결 끊기만 건너뜀 |
 | `RESEND_API_KEY` | 알림 구독 메일 발송 (선택). Resend에서 'Sending access' · 도메인 `mail.chajaga.com`으로 좁힌 키. 비우면 구독 기능만 꺼진다 |
 | `APP_BASE_URL` | 확인 메일 속 링크의 앞부분 (선택, 기본 `https://chajaga.com`). 로컬에서 링크를 눌러 보려면 `http://localhost:8080` |
@@ -354,6 +361,7 @@ docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter c
 | 정책마다 상세 페이지 `/p/{id}`를 서버가 OG 태그까지 채워 만들고, 공유는 이 주소로. 검색 색인은 출처별(온통청년 · 마감 공고는 `noindex`) (D-030) | 미리보기 봇은 JS를 실행하지 않아 서버가 만든 HTML만 읽는다. 공유 주소에는 정책 번호만 있어 검색 조건이 나가지 않는다. 색인은 약관 위험이 있는 출처만 빼서 검색 유입을 남긴다 |
 | 즐겨찾기는 브라우저 저장공간에만(서버로 안 보냄), 마감일은 서버가 만든 캘린더 파일(.ics, 알림 2개) + Google 캘린더 링크 (D-035) | 로그인 없이 쓰면서도 서버가 누가 무엇을 저장했는지 모르게 한다. .ics는 표준 형식(CRLF · 75바이트 줄 접기 · 이스케이프)을 테스트로 고정한다 |
 | 카카오 로그인은 선택, 받는 것은 회원번호 하나 · 카카오 토큰은 바로 버림 · 세션은 앱 메모리 · CSRF는 세션 쿠키로 사람을 알아보는 요청에만 (D-031) | 쓰지 않는 정보와 열쇠는 들고 있지 않는다. 세션을 DB에 두면 매일 백업에 회원번호가 남아 '탈퇴 시 즉시 파기'와 어긋난다. 비로그인은 지금처럼 쿠키 0개 |
+| 관리 경로는 스프링 시큐리티 `ADMIN` 역할 하나로 막음: 화면은 카카오 회원번호 목록, 스크립트는 `X-Admin-Token`(그 요청만). CSRF 예외는 '헤더를 단 요청'으로 좁힘. 정책 숨김은 `active`와 따로 둔 칸(D-036) | 컨트롤러마다 토큰 검사를 복사하면 새 API에서 빠뜨려도 모른다. 경로 전체를 CSRF에서 빼면 관리자 브라우저로 다른 사이트가 숨기기를 보낼 수 있다. `active`는 매일 정규화가 다시 정해 숨김이 되살아난다 |
 | 로그인하면 즐겨찾기는 서버가 기준: 로그인 직후 한 번만 합집합, 그 뒤엔 서버 목록으로 덮어씀 · 로그아웃하면 브라우저 사본 삭제 · 탈퇴는 DB 삭제 먼저 → 카카오 연결 끊기 (D-031 12/25) | 매번 합치면 다른 기기에서 지운 것이 되살아난다. 공용 컴퓨터에 남의 관심 정책이 남지 않게 한다. 연결 끊기가 실패해도 우리 데이터는 이미 없다 |
 | 정렬은 인기순(원본 조회수 → 마감 임박) 기본 + 화면에서 마감 임박순 전환. 마감 배지(D-n · 오늘 마감 · 상시 · 접수 예정 · 신청기간 확인) · 나이 무관 배지 (D-033) | 전체 결과를 이미 받으므로 서버를 다시 부르지 않고 캐시 키도 그대로다. 나이 칸이 없는 출처의 빈 값은 '모름'이라 나이 무관을 붙이지 않는다. 마감일이 없는 온통청년 정책의 46%가 원본상 '마감'이었지만, 운영 중인 정책(구직급여 등)이 섞여 있어 빼지 않고 '신청기간 확인'으로 표시한다 |
 | 알림(디스코드) · 감시(UptimeRobot) · 백업(매일, 두 서버 + 외부 저장소 7일치) (D-026) | 11/1 갱신 실패를 로그를 직접 열어 보고서야 알았다. 백업은 복원 연습으로 확인했다 |
@@ -377,7 +385,7 @@ docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter c
 ## 문서
 
 - [`docs/project-summary.md`](docs/project-summary.md) — 한 장 요약 (기능 · 핵심 수치 · 타임라인 · 사건 · 결정)
-- [`docs/decisions.md`](docs/decisions.md) — 설계 결정 기록 (D-001 ~ D-029)
+- [`docs/decisions.md`](docs/decisions.md) — 설계 결정 기록 (D-001 ~ D-036)
 - [`docs/performance.md`](docs/performance.md) — 성능 측정 · 원인 분석 · 개선 전후 (Before → ③, 예측과 실측)
 - [`docs/quality-check.md`](docs/quality-check.md) — 데이터 품질 측정, 원문 대조, 사건 기록
 - [`docs/operations-log.md`](docs/operations-log.md) — 운영 기록 (데이터 규모 추이, 배포 · 백업 · 복원 확인 수치)

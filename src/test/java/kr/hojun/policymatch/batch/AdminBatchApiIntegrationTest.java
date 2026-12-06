@@ -1,6 +1,8 @@
 package kr.hojun.policymatch.batch;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,7 +36,8 @@ class AdminBatchApiIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        // 권한은 시큐리티 규칙이 확인하므로(D-036) 보안 필터를 거쳐 부른다
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         // 로컬 DB 의 실제 정책은 비활성으로 두고 시험용만 남긴다(PolicyNormalizerTest 와 같은 이유)
         jdbc.update("UPDATE policy SET active = FALSE WHERE source = 'youth' AND active = TRUE AND policy_no NOT LIKE 'T-%'");
         // 원본에는 1건만 있고 지금 활성인 정책 51건은 원본에 없다 → 51건 비활성 예정, 상한 50건
@@ -73,8 +76,11 @@ class AdminBatchApiIntegrationTest {
 
     @Test
     void 토큰_없이는_force도_실행되지_않는다() throws Exception {
+        // 헤더도 로그인도 없는 POST 는 CSRF 검사에서 먼저 막힌다(403). 어느 단계에서 막히든 정규화는 돌지 않는다
         mvc.perform(post("/api/v1/admin/normalize").param("force", "true"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isForbidden());
+        assertEquals(51, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM policy WHERE policy_no LIKE 'T-A-OLD-%' AND active = TRUE", Integer.class));
     }
 
     @Test
@@ -95,10 +101,13 @@ class AdminBatchApiIntegrationTest {
 
     @Test
     void 토큰_없이는_출처_수집도_실행되지_않는다() throws Exception {
-        // 토큰을 먼저 확인한다. 토큰 없이는 외부 API 를 부르지 않고, 어떤 출처가 있는지도 알려 주지 않는다
+        // 권한을 먼저 확인한다(시큐리티 필터). 토큰 없이는 외부 API 를 부르지 않고, 어떤 출처가 있는지도 알려 주지 않는다.
+        // 헤더도 로그인도 없는 POST 는 CSRF 검사에서 먼저 막힌다(403). 틀린 토큰은 401
         mvc.perform(post("/api/v1/admin/collect").param("source", "kstartup"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/admin/collect").param("source", "nope"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/collect").param("source", "nope").header("X-Admin-Token", "wrong"))
                 .andExpect(status().isUnauthorized());
     }
 }

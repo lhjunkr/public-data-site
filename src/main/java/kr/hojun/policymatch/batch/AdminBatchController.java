@@ -2,7 +2,6 @@ package kr.hojun.policymatch.batch;
 
 import java.util.Locale;
 import java.util.Map;
-import kr.hojun.policymatch.admin.AdminToken;
 import kr.hojun.policymatch.collect.CollectResult;
 import kr.hojun.policymatch.collect.ExternalApiException;
 import kr.hojun.policymatch.collect.Source;
@@ -15,7 +14,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 수집 · 정규화를 수동으로 실행하는 관리용 API.
  *
- * 공개 URL 에 있으므로 토큰(AdminToken) 없이는 실행되지 않게 막는다.
+ * 공개 URL 에 있으므로 ADMIN 역할(관리자 로그인 또는 X-Admin-Token) 없이는 실행되지 않게 막는다(SecurityConfig).
  * 수집은 외부 API 를 수십 번 호출하고 DB 에 쓰기 때문에, 열어 두면 누구나 인증키 호출 한도를 소진시킬 수 있다.
  * 세 작업 모두 PolicyBatch 를 거치므로 매일 자동 실행(DailyRefreshJob)과 겹치면 409 로 거절된다.
  *
@@ -36,23 +34,19 @@ public class AdminBatchController {
     private static final Logger log = LoggerFactory.getLogger(AdminBatchController.class);
 
     private final PolicyBatch batch;
-    private final AdminToken adminToken;
 
-    public AdminBatchController(PolicyBatch batch, AdminToken adminToken) {
+    public AdminBatchController(PolicyBatch batch) {
         this.batch = batch;
-        this.adminToken = adminToken;
     }
 
     /**
      * 출처 하나의 원본만 수집한다(정규화는 하지 않음).
      *
      * @param source youth(기본값) · kstartup · myhome · alio · cleaneye.
-     *               토큰을 먼저 확인하므로, 토큰 없이는 어떤 출처가 있는지도 알려 주지 않는다.
+     *               권한을 먼저 확인하므로(시큐리티 필터), ADMIN 이 아니면 어떤 출처가 있는지도 알려 주지 않는다.
      */
     @PostMapping("/collect")
-    public CollectResult collect(@RequestHeader(value = "X-Admin-Token", required = false) String token,
-                                 @RequestParam(defaultValue = "youth") String source) {
-        adminToken.check(token);
+    public CollectResult collect(@RequestParam(defaultValue = "youth") String source) {
         return batch.collect(Source.fromCode(source));
     }
 
@@ -64,10 +58,8 @@ public class AdminBatchController {
      *               정책이 실제로 사라진 것을 확인했을 때만 쓴다.
      */
     @PostMapping("/normalize")
-    public NormalizeResult normalize(@RequestHeader(value = "X-Admin-Token", required = false) String token,
-                                     @RequestParam(defaultValue = "youth") String source,
+    public NormalizeResult normalize(@RequestParam(defaultValue = "youth") String source,
                                      @RequestParam(defaultValue = "false") boolean force) {
-        adminToken.check(token);
         return batch.normalize(Source.fromCode(source), force);
     }
 
@@ -77,9 +69,7 @@ public class AdminBatchController {
      * @param source youth(기본값) · kstartup · myhome · alio · cleaneye
      */
     @PostMapping("/refresh")
-    public RefreshResult refresh(@RequestHeader(value = "X-Admin-Token", required = false) String token,
-                                 @RequestParam(defaultValue = "youth") String source) {
-        adminToken.check(token);
+    public RefreshResult refresh(@RequestParam(defaultValue = "youth") String source) {
         return batch.refresh(Source.fromCode(source));
     }
 

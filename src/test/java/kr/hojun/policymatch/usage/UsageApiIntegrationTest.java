@@ -1,6 +1,7 @@
 package kr.hojun.policymatch.usage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -42,7 +43,8 @@ class UsageApiIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        // 관리 API 의 권한은 시큐리티 규칙이 확인하므로(D-036) 보안 필터를 거쳐 부른다
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         // 다른 테스트가 메모리에 남긴 값을 먼저 비운다(이 트랜잭션 안에서 써지고 끝나면 롤백된다). 그 뒤 테이블을 비운다
         counter.flush();
         jdbc.update("DELETE FROM usage_daily");
