@@ -1,6 +1,7 @@
 package kr.hojun.policymatch.page;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import kr.hojun.policymatch.category.CategoryCatalog;
@@ -37,6 +38,17 @@ public class PolicyPageRepository {
             FROM policy_category
             WHERE policy_id = :id AND category_code IN (:openChips)
             ORDER BY category_code
+            """;
+
+    /**
+     * sitemap.xml 후보: 색인을 허용하는 출처의 활성 · 숨기지 않은 정책. 마감 판단은 SearchIndexRule 이 한다(규칙을 한 곳에 둔다).
+     * updated_at 은 원본 내용이 바뀔 때만 바뀐다(ON UPDATE CURRENT_TIMESTAMP, 같은 값으로 UPSERT 하면 그대로). DB 시간대는 한국 시간.
+     */
+    private static final String SITEMAP_SQL = """
+            SELECT id, source, apply_end_date, DATE(updated_at) AS last_modified
+            FROM policy
+            WHERE source IN (:sources) AND active = TRUE AND hidden = FALSE
+            ORDER BY id
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -84,5 +96,15 @@ public class PolicyPageRepository {
                 .addValue("openChips", catalog.openChipCodes());
         List<String> chips = jdbc.queryForList(CHIPS_SQL, params, String.class);
         return Optional.of(row.get().withChips(chips));
+    }
+
+    /** sitemap.xml 후보(SITEMAP_SQL). sources 는 SearchIndexRule.INDEXABLE_SOURCES 를 넘긴다. */
+    List<SitemapEntry> sitemapCandidates(Collection<String> sources) {
+        return jdbc.query(SITEMAP_SQL, new MapSqlParameterSource("sources", sources), (rs, rowNum) ->
+                new SitemapEntry(
+                        rs.getLong("id"),
+                        rs.getString("source"),
+                        rs.getObject("apply_end_date", LocalDate.class),
+                        rs.getObject("last_modified", LocalDate.class)));
     }
 }
