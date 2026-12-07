@@ -1,0 +1,11 @@
+# chajaga.com
+# Pages that must stay out of search results carry <meta name="robots" content="noindex"> instead of a Disallow line,
+# so crawlers can still read the noindex and link previews keep working (docs/decisions.md D-030, D-037).
+User-agent: *
+# Redirects to external apply pages (counted as usage). Nothing to index.
+Disallow: /go/
+# Kakao login start and callback. A crawler hit would only create an empty login session.
+Disallow: /oauth2/
+Disallow: /login/
+
+Sitemap: https://chajaga.com/sitemap.xml

@@ -16,6 +16,9 @@ services:
       - --innodb-buffer-pool-size=128M
       - --performance-schema=OFF
       - --max-connections=50
+      # 바이너리 로그(MySQL 8.x 기본 켜짐, 기본 보관 30일)에는 지운 행의 값도 남는다. 복제 · 시점 복구는 쓰지 않으므로
+      # 백업 보관(7일)과 같게 줄여 "삭제 후 최대 7일"(처리방침 2항)을 지킨다. 운영 서버에는 12/7 SET PERSIST 로 같은 값을 넣었다 (D-038)
+      - --binlog-expire-logs-seconds=604800
     # 사설 IP 에만 연다. 보안 목록(10.0.0.0/16)과 함께 두 겹으로 막는다 (D-026)
     ports:
       - "10.0.0.190:3306:3306"
