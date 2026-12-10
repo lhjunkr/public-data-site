@@ -15,13 +15,15 @@ import org.springframework.web.server.ResponseStatusException;
  *  - 형식 검증(DB 안 씀)을 먼저 하고, 캐시에 같은 조건의 결과가 있으면 DB 를 부르지 않는다.
  *  - 시도 코드 존재 확인(DB 조회)은 캐시에 없을 때만 한다. 캐시에 있는 결과는 이미 이 확인을 통과했다.
  *
- * 배경: docs/decisions.md D-027
+ * 배경: docs/decisions.md D-027 · D-041
  */
 @Service
 public class PolicyMatchService {
 
-    static final int MIN_AGE = 0;
+    /** 서비스 대상은 만 19세 이상이다(D-041 규칙 1). 알림 구독도 이 검증(validateConditions)을 그대로 쓴다. */
+    static final int MIN_AGE = 19;
     static final int MAX_AGE = 120;
+    static final String UNDER_AGE_MESSAGE = "찾아가는 만 " + MIN_AGE + "세 이상 청년 대상 서비스입니다.";
 
     private final PolicyMatchRepository repository;
     private final MatchResultCache cache;
@@ -69,7 +71,10 @@ public class PolicyMatchService {
         if (request.age() == null) {
             throw badRequest("age 는 필수입니다.");
         }
-        if (request.age() < MIN_AGE || request.age() > MAX_AGE) {
+        if (request.age() < MIN_AGE) {
+            throw badRequest(UNDER_AGE_MESSAGE);
+        }
+        if (request.age() > MAX_AGE) {
             throw badRequest("age 는 " + MIN_AGE + "~" + MAX_AGE + " 사이여야 합니다.");
         }
         if (request.sido() == null || !request.sido().matches("\\d{2}")) {
