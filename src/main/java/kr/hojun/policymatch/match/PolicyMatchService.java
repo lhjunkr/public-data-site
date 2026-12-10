@@ -20,8 +20,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PolicyMatchService {
 
-    /** 서비스 대상은 만 19세 이상이다(D-041 규칙 1). 알림 구독도 이 검증(validateConditions)을 그대로 쓴다. */
-    static final int MIN_AGE = 19;
+    /**
+     * 서비스 대상은 만 18세 이상이다(D-041 규칙 1, 12/10 19 → 18). 알림 구독도 이 검증(validateConditions)을 그대로 쓴다.
+     * 18 = Gemini API 약관의 하한. 온통청년 정책의 21.8%(873건)가 만 18세부터 받을 수 있다(docs/guide-pipeline.md 5-1).
+     */
+    static final int MIN_AGE = 18;
     static final int MAX_AGE = 120;
     static final String UNDER_AGE_MESSAGE = "찾아가는 만 " + MIN_AGE + "세 이상 청년 대상 서비스입니다.";
 
