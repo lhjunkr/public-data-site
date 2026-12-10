@@ -33,8 +33,6 @@ public class SubscriptionService {
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionService.class);
 
-    /** 만 14세 미만은 법정대리인 동의가 필요하므로 받지 않는다(개인정보 처리방침 6항). */
-    static final int MIN_AGE = 14;
     static final int MAX_EMAIL = 254;
 
     /**
@@ -101,10 +99,8 @@ public class SubscriptionService {
         }
 
         MatchRequest conditions = new MatchRequest(request.age(), request.sido(), request.income(), request.job());
-        matchService.validateConditions(conditions);   // 검색과 같은 규칙(나이 범위 · 시도 코드 · 취업 상태 코드). 틀리면 400
-        if (conditions.age() < MIN_AGE) {
-            throw status(HttpStatus.BAD_REQUEST, "만 14세 미만은 알림을 구독할 수 없습니다.");
-        }
+        // 검색과 같은 규칙(나이 만 19세 이상 · 시도 코드 · 취업 상태 코드, D-041 규칙 1). 틀리면 400
+        matchService.validateConditions(conditions);
 
         if (!subscribeLimiter.tryAcquire(clientIp)) {
             throw status(HttpStatus.TOO_MANY_REQUESTS,

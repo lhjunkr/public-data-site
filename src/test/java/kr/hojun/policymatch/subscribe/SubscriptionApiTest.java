@@ -230,7 +230,7 @@ class SubscriptionApiTest {
     }
 
     @Test
-    void 동의_없음_틀린_주소_틀린_조건_14세_미만은_400이고_메일을_보내지_않는다() throws Exception {
+    void 동의_없음_틀린_주소_틀린_조건_19세_미만은_400이고_메일을_보내지_않는다() throws Exception {
         subscribe("10.26.0.9", "{\"email\":\"t-sub9@example.com\",\"age\":25,\"sido\":\"97\",\"consent\":false}")
                 .andExpect(status().isBadRequest());
         subscribe("10.26.0.9", "{\"email\":\"t-sub9@example.com\",\"age\":25,\"sido\":\"97\"}")
@@ -242,9 +242,9 @@ class SubscriptionApiTest {
                 .andExpect(status().isBadRequest());   // 나이 없음
         subscribe("10.26.0.11", "{\"email\":\"t-sub9@example.com\",\"age\":25,\"sido\":\"96\",\"consent\":true}")
                 .andExpect(status().isBadRequest());   // 없는 시도
-        subscribe("10.26.0.12", body("t-sub9@example.com", 13))
+        subscribe("10.26.0.12", body("t-sub9@example.com", 18))   // D-041 규칙 1: 검색과 같은 검증
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("만 14세 미만은 알림을 구독할 수 없습니다."));
+                .andExpect(jsonPath("$.message").value("찾아가는 만 19세 이상 청년 대상 서비스입니다."));
 
         assertEquals(0, mail.sent.size());
         assertEquals(0, count("PENDING", "t-sub9@example.com"));
