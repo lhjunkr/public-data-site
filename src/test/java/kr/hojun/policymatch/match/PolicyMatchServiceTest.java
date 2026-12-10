@@ -48,11 +48,11 @@ class PolicyMatchServiceTest {
     }
 
     @Test
-    void 나이_경계_19와_120은_통과_범위_밖은_400() {
-        // D-041 규칙 1: 서비스 대상은 만 19세 이상
+    void 나이_경계_18과_120은_통과_범위_밖은_400() {
+        // D-041 규칙 1: 서비스 대상은 만 18세 이상
         assertBadRequest(new MatchRequest(0, "11", null, null));
-        assertBadRequest(new MatchRequest(18, "11", null, null));
-        assertAccepted(new MatchRequest(19, "11", null, null));
+        assertBadRequest(new MatchRequest(17, "11", null, null));
+        assertAccepted(new MatchRequest(18, "11", null, null));
         assertAccepted(new MatchRequest(120, "11", null, null));
         assertBadRequest(new MatchRequest(121, "11", null, null));
     }

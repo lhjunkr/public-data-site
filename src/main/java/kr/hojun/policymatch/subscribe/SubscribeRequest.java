@@ -5,7 +5,7 @@ package kr.hojun.policymatch.subscribe;
  * 화면은 입력 폼의 값이 아니라 지금 화면에 결과가 나와 있는 검색 조건을 보낸다.
  *
  * @param email   받을 주소(필수)
- * @param age     나이(필수, 19~120 — 만 19세 이상, D-041 규칙 1)
+ * @param age     나이(필수, 18~120 — 만 18세 이상, D-041 규칙 1)
  * @param sido    시도 코드 2자리(필수)
  * @param income  연소득, 만원 단위(선택)
  * @param job     취업 상태 코드(선택)

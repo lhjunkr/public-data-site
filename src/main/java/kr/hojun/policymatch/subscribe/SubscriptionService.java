@@ -99,7 +99,7 @@ public class SubscriptionService {
         }
 
         MatchRequest conditions = new MatchRequest(request.age(), request.sido(), request.income(), request.job());
-        // 검색과 같은 규칙(나이 만 19세 이상 · 시도 코드 · 취업 상태 코드, D-041 규칙 1). 틀리면 400
+        // 검색과 같은 규칙(나이 만 18세 이상 · 시도 코드 · 취업 상태 코드, D-041 규칙 1). 틀리면 400
         matchService.validateConditions(conditions);
 
         if (!subscribeLimiter.tryAcquire(clientIp)) {

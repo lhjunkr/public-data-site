@@ -43,12 +43,13 @@ WHERE p.active = TRUE AND p.hidden = FALSE
 ORDER BY p.view_count DESC
 LIMIT 30;
 
--- 5. 규칙 1(D-041) 영향: 만 19세 미만 나이로 저장된 알림 구독 수(상태별). 0이면 그대로, 1 이상이면 처리 방법을 정한다
+-- 5. 규칙 1(D-041) 영향: 만 18세 미만 나이로 저장된 알림 구독 수(상태별). 0이면 그대로, 1 이상이면 처리 방법을 정한다
+--    (12/10 첫 측정은 19세 미만 기준 0건, 같은 날 기준을 18세로 조정)
 SELECT status, COUNT(*) AS under_19
 FROM subscription
-WHERE age < 19
+WHERE age < 18
 GROUP BY status;
-SELECT COUNT(*) AS under_19_total FROM subscription WHERE age < 19;
+SELECT COUNT(*) AS under_18_total FROM subscription WHERE age < 18;
 
 -- 6. 5단계(신청하러 가기) 링크: 신청 주소 · 참고 주소 유무 조합(출처별)과 그때 신청 방법 칸이 있는 비율
 SELECT p.source,
@@ -99,3 +100,12 @@ FROM policy p
 WHERE p.active = TRUE AND p.hidden = FALSE
 GROUP BY p.source
 ORDER BY p.source;
+
+-- 9. 나이 하한 분포 — 규칙 1(D-041) 기준 나이를 정하는 근거. 0 또는 NULL 은 그쪽 경계 없음(D-015)
+SELECT source, COUNT(*) AS n,
+       SUM(min_age = 18) AS from_18,
+       SUM(min_age BETWEEN 1 AND 17) AS from_under18,
+       SUM(max_age BETWEEN 1 AND 18) AS only_under19
+FROM policy
+WHERE active = TRUE AND hidden = FALSE
+GROUP BY source;

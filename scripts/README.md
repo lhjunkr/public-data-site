@@ -62,7 +62,7 @@
 | 파일 | 하는 일 |
 |---|---|
 | [`guide-measure-server.sh`](guide-measure-server.sh) | 아래 SQL 3개를 운영 DB에서 실행, 결과를 `build/`에 저장 (맥 → SSH) |
-| [`guide-fill-rate.sql`](guide-fill-rate.sql) | 출처별 원문 칸 채움률 · 민감 후보(규칙 4)와 키워드별 건수 · 19세 미만 구독 수(규칙 1) · 신청 · 참고 링크 유무와 도메인 |
+| [`guide-fill-rate.sql`](guide-fill-rate.sql) | 출처별 원문 칸 채움률 · 민감 후보(규칙 4)와 키워드별 건수 · 18세 미만 구독 수(규칙 1) · 신청 · 참고 링크 유무와 도메인 · 나이 하한 분포 |
 | [`guide-gold-candidates.sql`](guide-gold-candidates.sql) | 정답 세트 후보(묶음 6개 · 약 50개) |
 | [`guide-docs-export.sql`](guide-docs-export.sql) | 서류 칸 원문 내보내기 → 서류 사전 초안 |
 
