@@ -65,6 +65,9 @@
 | [`guide-fill-rate.sql`](guide-fill-rate.sql) | 출처별 원문 칸 채움률 · 민감 후보(규칙 4)와 키워드별 건수 · 18세 미만 구독 수(규칙 1) · 신청 · 참고 링크 유무와 도메인 · 나이 하한 분포 |
 | [`guide-gold-candidates.sql`](guide-gold-candidates.sql) | 정답 세트 후보(묶음 6개 · 약 50개) |
 | [`guide-docs-export.sql`](guide-docs-export.sql) | 서류 칸 원문 내보내기 → 서류 사전 초안 |
+| [`guide-docs-freq.py`](guide-docs-freq.py) | 서류 사전([`documents.tsv`](../docs/guide-dictionary/documents.tsv))을 서류 원문에 붙여 연결률 · 항목별 빈도 · 연결 안 된 이름 (12/11) |
+| [`guide-gold-export.sh`](guide-gold-export.sh) · [`guide-gold-export.sql`](guide-gold-export.sql) | 정답 세트 20개 + 예시 1개의 원문을 운영 DB에서 스냅숏으로 내보냄 (맥 → SSH, 12/11) |
+| [`guide-gold-build.py`](guide-gold-build.py) | 정답 세트 검사(근거 일치 · 숫자 일치 · 허용 값 · 1년 금액 · 문체) + 사람이 읽는 `docs/guide-gold/{id}.md` 생성 (12/11) |
 
 ## 새 데이터원 표본 ([sources](../docs/sources/), D-029)
 
