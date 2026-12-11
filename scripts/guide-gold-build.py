@@ -7,7 +7,7 @@
       build/guide-gold-check.txt                검사 결과
 
 검사 (12/13 AI 자동 검증기와 같은 기준 — 정답도 같은 잣대를 통과해야 채점 기준이 될 수 있다)
-  1. 근거 일치: 모든 근거가 원문에 실제로 있는가 (정규화 · 공백 제거 후 포함 검사)
+  1. 근거 일치: 모든 근거가 원문에 실제로 있는가 (정규화 · 정규화기 안내 문구 제거(D-042 ②) · 공백 제거 후 포함 검사)
   2. 숫자 일치: 값에 나온 숫자가 그 근거 안에 모두 있는가 ('2027년 3월 31일' ↔ '2027.03.31' 같은 표기 차이는 허용)
   3. 허용 값: 신청 방식 · 혜택 형태 · 질문의 통과 답
   4. 1년 금액: 금액을 쓰는 형태에만 있고, 근거의 금액 그대로이거나 월 금액 × 12
@@ -40,6 +40,17 @@ LIST_FIELDS = [("contact", "연락처 · 방문처"), ("exclusion", "지원 제�
 SENTENCE_FIELDS = {"exclusion", "attach_caution", "pre_submit", "result_announce", "conflict_hint"}
 DOTS = str.maketrans({"‧": "·", "ㆍ": "·", "･": "·", "∙": "·", "・": "·"})
 
+# D-042 ②: 찾아가 정규화기가 원문에 덧붙인 안내 문구 — 원문이 아니므로 AI 입력 · 근거 검사에서 줄 단위로 뺀다(화면 표시는 그대로).
+# 출처: MyhomeNormalizer.QUALIFICATION_NOTICE · AMOUNT_NOTICE, AlioNormalizer · CleaneyeNormalizer 의 line(...) 호출.
+# 12/12 Java 구현은 이 문자열을 따로 적지 말고 정규화기 상수를 그대로 참조할 것(한쪽만 바뀌는 것 방지).
+SERVICE_NOTES = (
+    "입주 자격(나이 · 소득 · 자산 · 무주택 여부 등)은 모집공고문에서 확인해야 합니다.",
+    "안내: 입주 자격(나이 · 소득 · 자산 · 무주택 여부 등)은 모집공고문에서 확인해야 합니다.",
+    "금액 안내: 금액은 마이홈이 제공하는 값이며, 주택형(면적)에 따라 다를 수 있으니 모집공고문에서 확인하십시오.",
+    "전형 절차 · 문의: 잡알리오 공고 원문에서 확인",
+    "접수 방법 · 문의: 클린아이 공고 원문에서 확인",
+)
+
 
 def normalize(text):
     """원문 정규화 — 12/13 근거 일치 검사도 같은 규칙.
@@ -48,6 +59,22 @@ def normalize(text):
         return ""
     t = str(text).replace('\\"', '"').replace("\\r", "").replace("\\n", "\n").replace("\\t", " ").replace("\r", "")
     return html.unescape(html.unescape(t)).translate(DOTS).strip()
+
+
+def strip_service_notes(text):
+    """정규화한 원문에서 SERVICE_NOTES와 똑같은 줄을 뺀다(앞뒤 공백 무시). 뺀 줄 수도 돌려준다."""
+    kept, removed = [], 0
+    for line in normalize(text).split("\n"):
+        if line.strip() in SERVICE_NOTES:
+            removed += 1
+        else:
+            kept.append(line)
+    return "\n".join(kept).strip(), removed
+
+
+def ai_input(text):
+    """AI가 받는 원문 칸 = 정규화 + 정규화기 안내 문구 제거."""
+    return strip_service_notes(text)[0]
 
 
 def squeeze(text):
@@ -74,7 +101,7 @@ def as_list(ev):
 
 def check_policy(g, raw, errors, warnings):
     pid = g["id"]
-    hay = "".join(squeeze(raw.get(k)) for k in HAYSTACK)
+    hay = "".join(squeeze(ai_input(raw.get(k))) for k in HAYSTACK)
 
     def ev_ok(field, evs, value=None):
         evs = as_list(evs)
@@ -150,14 +177,18 @@ def render(g, d):
          f"- 원문 시점: 운영 DB {d['exported_at'][:16]} (정책 갱신 {d['updated_at'][:16]}) · 스냅숏 `raw-2026-12-11.jsonl`",
          "- 작성: Claude (2026-12-11) · 사람 검수: 표본(README '작성 경위')", "",
          "# 원문 (AI가 받는 것과 같은 칸)", ""]
-    empty = []
+    empty, notes = [], 0
     for col, name in RAW_FIELDS:
-        v = normalize(d.get(col))
+        v, removed = strip_service_notes(d.get(col))
+        notes += removed
         if len(v) < 2:
             empty.append(name)
             continue
         L += [f"## {name} `{col}` ({len(v)}자)", "", "```text", v, "```", ""]
-    L += [f"비어 있는 칸: {', '.join(empty) if empty else '없음'}", "", "---", "", "# 정답", ""]
+    L.append(f"비어 있는 칸: {', '.join(empty) if empty else '없음'}")
+    if notes:
+        L.append(f"AI 입력에서 뺀 정규화기 안내 문구: {notes}줄 (D-042 ②, 화면에는 그대로 보임)")
+    L += ["", "---", "", "# 정답", ""]
     pn = g["program_name"]
     L += [f"## 사업명(검색어) `program_name`{mark('program_name')}", f"- **{pn['value']}**", f"  - 근거: {fmt_ev(pn['evidence'])}", ""]
     am = g["apply_mode"]
