@@ -68,6 +68,8 @@
 | [`guide-docs-freq.py`](guide-docs-freq.py) | 서류 사전([`documents.tsv`](../docs/guide-dictionary/documents.tsv))을 서류 원문에 붙여 연결률 · 항목별 빈도 · 연결 안 된 이름 (12/11) |
 | [`guide-gold-export.sh`](guide-gold-export.sh) · [`guide-gold-export.sql`](guide-gold-export.sql) | 정답 세트 20개 + 예시 1개의 원문을 운영 DB에서 스냅숏으로 내보냄 (맥 → SSH, 12/11) |
 | [`guide-gold-build.py`](guide-gold-build.py) | 정답 세트 검사(근거 일치 · 숫자 일치 · 허용 값 · 1년 금액 · 문체) + 사람이 읽는 `docs/guide-gold/{id}.md` 생성 (12/11) |
+| [`guide-ai-input.py`](guide-ai-input.py) | AI 입력 글의 기준 구현 → `src/test/resources/guide/ai-input-2026-12-11.jsonl`(Java `GuideInput`과 한 글자씩 비교, 12/12) |
+| [`guide-pilot-export.sh`](guide-pilot-export.sh) · [`guide-pilot-export.sql`](guide-pilot-export.sql) · [`guide-pilot-population.sql`](guide-pilot-population.sql) | Gemini 파일럿 추가 10건 원문 스냅숏 + 출처별 모집단(정책 수 · 원문 글자) → `docs/guide-pilot/` (맥 → SSH, 12/12). 실행은 `./gradlew guidePilot` |
 
 ## 새 데이터원 표본 ([sources](../docs/sources/), D-029)
 
