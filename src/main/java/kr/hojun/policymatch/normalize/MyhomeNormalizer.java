@@ -67,15 +67,14 @@ public class MyhomeNormalizer implements SourceNormalizer {
     static final String CHIP = "housing.public";
     static final String CATEGORY_LARGE = "주거";
 
-    /** 금액 아래에 붙이는 안내. 원본에는 어느 주택형의 금액인지 나와 있지 않다. */
-    static final String AMOUNT_NOTICE = "금액은 마이홈이 제공하는 값이며, 주택형(면적)에 따라 다를 수 있으니 모집공고문에서 확인하십시오.";
+    /** 금액 아래에 붙이는 안내. 원본에는 어느 주택형의 금액인지 나와 있지 않다. 문구는 ServiceNotes 한 곳에만 둔다(D-042 ②). */
+    static final String AMOUNT_NOTICE = ServiceNotes.MYHOME_AMOUNT;
 
     /** 단지명 · 주소를 몇 개까지 적을지. 전세임대 · 매입임대는 지역 행이 최대 16개라 다 적으면 너무 길다. */
     static final int MAX_LISTED = 3;
 
-    /** extra_qualification 고정 문구. 비어 있지 않으므로 화면에 '추가 자격 확인 필요'가 뜬다. */
-    static final String QUALIFICATION_NOTICE =
-            "입주 자격(나이 · 소득 · 자산 · 무주택 여부 등)은 모집공고문에서 확인해야 합니다.";
+    /** extra_qualification 고정 문구. 비어 있지 않으므로 화면에 '추가 자격 확인 필요'가 뜬다. 문구는 ServiceNotes 한 곳에만 둔다(D-042 ②). */
+    static final String QUALIFICATION_NOTICE = ServiceNotes.MYHOME_QUALIFICATION;
 
     /** 이 날 이후의 마감일은 "상시"로 본다(K-Startup 과 같은 기준). */
     static final LocalDate OPEN_ENDED_FROM = LocalDate.of(2099, 1, 1);
@@ -339,7 +338,7 @@ public class MyhomeNormalizer implements SourceNormalizer {
     String supportContent(Unit unit) {
         JsonNode first = unit.rows().get(0);
         StringBuilder out = new StringBuilder();
-        out.append("안내: ").append(QUALIFICATION_NOTICE).append('\n');
+        out.append(ServiceNotes.MYHOME_QUALIFICATION_LABEL).append(": ").append(QUALIFICATION_NOTICE).append('\n');
         line(out, "구분", unit.kind().label());
         line(out, "공급 유형", supplyType(unit));
         line(out, "주택 유형", distinct(unit, "houseTyNm"));
@@ -374,7 +373,7 @@ public class MyhomeNormalizer implements SourceNormalizer {
             line(out, "공급 호수", "합계 " + total + "호");
         }
         if (appendAmounts(out, unit)) {
-            line(out, "금액 안내", AMOUNT_NOTICE);
+            line(out, ServiceNotes.MYHOME_AMOUNT_LABEL, AMOUNT_NOTICE);
         }
         out.append('\n').append("[공급 지역]\n");
         if (allSidosWhole(unit)) {

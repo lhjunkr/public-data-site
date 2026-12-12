@@ -272,7 +272,7 @@ public class AlioNormalizer implements SourceNormalizer {
             line(out, "대체인력", "예 (휴직 등의 대체 채용)");
         }
         line(out, "기관", text(n, "instNm"));
-        line(out, "전형 절차 · 문의", "잡알리오 공고 원문에서 확인");
+        line(out, ServiceNotes.ALIO_PROCESS_LABEL, ServiceNotes.ALIO_PROCESS);
         section(out, "지원 자격", text(n, "aplyQlfcCn"));
         section(out, "우대 사항", text(n, "prefCn") != null ? text(n, "prefCn") : text(n, "prefCondCn"));
         section(out, "결격 사유", text(n, "disqlfcRsn"));

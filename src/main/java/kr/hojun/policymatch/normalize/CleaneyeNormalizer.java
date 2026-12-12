@@ -301,7 +301,7 @@ public class CleaneyeNormalizer implements SourceNormalizer {
         }
         String status = value(n, "STATUS");
         line(out, "모집 상태", "모집예정".equals(status) ? "모집예정 (접수 시작 전)" : status);
-        line(out, "접수 방법 · 문의", "클린아이 공고 원문에서 확인");
+        line(out, ServiceNotes.CLEANEYE_PROCESS_LABEL, ServiceNotes.CLEANEYE_PROCESS);
         List<String> licenses = licenses(n);
         section(out, "필요 자격", licenses.isEmpty() ? null : String.join("\n", licenses));
         section(out, "직무 내용", value(n, "DUTY_DETAIL"));

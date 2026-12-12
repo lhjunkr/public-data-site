@@ -62,6 +62,8 @@ tasks.named('test') {
 	// 테스트는 실제 Resend 로 메일을 보내지 않는다. 로컬 .env 의 실제 키보다 이 값이 우선한다.
 	// 신청 · 확인 흐름은 SubscriptionApiTest 가 가짜 발송기(FakeEmailSender)로, 요청 형식은 ResendEmailSenderTest 가 가짜 서버로 확인한다.
 	systemProperty 'mail.resend.api-key', ''
+	// 테스트는 실제 Gemini 를 부르지 않는다(유료). 요청 형식은 GeminiClientTest 가 가짜 서버로 확인한다
+	systemProperty 'guide.gemini.api-key', ''
 	// 주간 요약 · 미확인 신청 정리 예약을 끈다. 테스트가 그 시각에 돌아도 실행되지 않게 한다. 테스트는 run() · purge() 를 직접 부른다
 	systemProperty 'subscribe.digest-cron', '-'
 	systemProperty 'subscribe.purge-cron', '-'
@@ -69,4 +71,21 @@ tasks.named('test') {
 	// 메일 속 링크의 앞부분을 고정한다. 로컬 .env 의 APP_BASE_URL=http://localhost:8080 이 테스트까지 들어오면
 	// 로컬에서만 실패하고 CI(.env 없음)에서는 통과하는 테스트가 된다
 	systemProperty 'subscribe.base-url', 'https://chajaga.com'
+}
+
+// 12/12 Gemini 파일럿 (D-039). 정답 20개 + 추가 10개를 실제 Gemini 로 추출해 토큰 · 비용 · 실패율을 잰다.
+// 운영 코드(guide 패키지)를 그대로 쓰고 실행기(GuidePilot)만 테스트 소스에 둔다 → 운영 jar 에 실험 코드가 들어가지 않는다.
+// 유료 호출이라 ./gradlew test · CI 에서는 돌지 않는다. 키는 로컬 .env 의 GEMINI_API_KEY.
+//   1건 확인:  ./gradlew guidePilot -Psmoke
+//   전체:      ./gradlew guidePilot              (모델 바꾸기: -Pmodels=gemini-3.1-flash-lite)
+tasks.register('guidePilot', JavaExec) {
+	group = 'verification'
+	description = 'Gemini 파일럿 (유료 호출)'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'kr.hojun.policymatch.guide.GuidePilot'
+	workingDir = projectDir
+	systemProperty 'pilot.smoke', project.hasProperty('smoke') ? 'true' : 'false'
+	if (project.hasProperty('models')) {
+		systemProperty 'pilot.models', project.property('models')
+	}
 }

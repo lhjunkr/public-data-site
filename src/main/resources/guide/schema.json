@@ -1,0 +1,316 @@
+{
+  "type": "object",
+  "properties": {
+    "program_name": {
+      "type": "object",
+      "properties": {
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence",
+        "value"
+      ]
+    },
+    "apply_mode": {
+      "type": "object",
+      "properties": {
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ONLINE",
+              "OFFLINE",
+              "WAIT_NOTICE",
+              "USE_ONLY",
+              "NONE"
+            ]
+          }
+        }
+      },
+      "required": [
+        "evidence",
+        "values"
+      ]
+    },
+    "contact": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "value"
+        ]
+      }
+    },
+    "benefit": {
+      "type": "object",
+      "properties": {
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "DISCOUNT",
+              "SAVINGS",
+              "LOAN",
+              "SERVICE",
+              "HOUSING",
+              "JOB"
+            ]
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "calc": {
+          "type": "string"
+        },
+        "annual_krw": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "evidence",
+        "types",
+        "summary",
+        "calc",
+        "annual_krw"
+      ]
+    },
+    "exclusion": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "value"
+        ]
+      }
+    },
+    "check_question": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          },
+          "pass": {
+            "type": "string",
+            "enum": [
+              "예",
+              "아니오"
+            ]
+          }
+        },
+        "required": [
+          "evidence",
+          "value",
+          "pass"
+        ]
+      }
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          },
+          "options": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "value",
+          "options",
+          "condition"
+        ]
+      }
+    },
+    "form_tip": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "value"
+        ]
+      }
+    },
+    "attach_caution": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "value"
+        ]
+      }
+    },
+    "pre_submit": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "value"
+        ]
+      }
+    },
+    "result_announce": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "value"
+        ]
+      }
+    },
+    "conflict_hint": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "value"
+        ]
+      }
+    }
+  },
+  "required": [
+    "program_name",
+    "apply_mode",
+    "contact",
+    "benefit",
+    "exclusion",
+    "check_question",
+    "documents",
+    "form_tip",
+    "attach_caution",
+    "pre_submit",
+    "result_announce",
+    "conflict_hint"
+  ],
+  "additionalProperties": false
+}
